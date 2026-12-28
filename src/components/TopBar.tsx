@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, Settings, User } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
+import { useAuthStore } from '../store/auth'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
 import { MusicSearch } from './MusicSearch'
@@ -23,6 +24,7 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
   const settings = useV3Settings()
+  const auth = useAuthStore()
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
   const mode = hidden || browserMode || musicSearch ? 'hidden' : settings.widgetMode
@@ -54,12 +56,9 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   const detail = mode === 'clock' && settings.showDate
     ? now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
     : mode === 'greeting' ? time : undefined
-  const account = settings.account?.displayName || 'Account'
-
-  const islandOn = settings.dynamicIsland
+  const account = auth.user?.displayName || auth.user?.username || settings.account?.displayName || 'Account'
 
   if (hidden) {
-    if (islandOn) return null
     return (
       <button type="button" className="topbar__reveal" onClick={onToggleHidden} aria-label="Show top bar" title="Show top bar">
         <ChevronDown size={16} />
@@ -70,10 +69,10 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   return (
     <>
       {browserMode ? (
-        <div className={`topbar__clock topbar__clock--url${islandOn ? ' topbar__clock--below-island' : ''}`}><BrowserBar /></div>
+        <div className="topbar__clock topbar__clock--url"><BrowserBar /></div>
       ) : musicSearch ? (
-        <div className={`topbar__clock topbar__clock--search${islandOn ? ' topbar__clock--below-island' : ''}`}><MusicSearch {...musicSearch} /></div>
-      ) : !islandOn && mode !== 'hidden' && (
+        <div className="topbar__clock topbar__clock--search"><MusicSearch {...musicSearch} /></div>
+      ) : mode !== 'hidden' && (
         <button type="button" className="topbar__clock topbar__clock-inner" onClick={() => onOpenModal('general')} title="Customize widget in Settings">
           <span className={`topbar__time${mode === 'quotes' ? ' topbar__quote' : ''}`} key={mode === 'quotes' ? quoteIndex : mode}>{label}</span>
           {detail && <span className="topbar__date">{detail}</span>}

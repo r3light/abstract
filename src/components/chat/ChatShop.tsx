@@ -1,5 +1,5 @@
 import { Check, Coins, Gift, Palette, Sparkles, Star, Tag } from 'lucide-react'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   canClaimDaily,
   findItem,
@@ -32,7 +32,13 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
   const shop = useShopStore()
   const [tab, setTab] = useState<Tab>('all')
   const [notice, setNotice] = useState('')
-  const dailyReady = canClaimDaily(shop)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const dailyReady = Boolean(user) && canClaimDaily(shop)
+
+  useEffect(() => {
+    if (user) void shopActions.syncFromServer()
+    else shopActions.reset()
+  }, [user])
 
   const name = user?.username || 'you'
   const dec = findItem(shop.equipped.avatar_decoration)
@@ -42,8 +48,8 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
 
   const visible = useMemo(() => {
     if (tab === 'all') return SHOP_CATALOG
-    if (tab === 'owned') return SHOP_CATALOG.filter(i => shop.owned.includes(i.id))
-    return SHOP_CATALOG.filter(i => i.kind === tab)
+    if (tab === 'owned') return SHOP_CATALOG.filter((i) => shop.owned.includes(i.id))
+    return SHOP_CATALOG.filter((i) => i.kind === tab)
   }, [tab, shop.owned])
 
   const nameStyle: CSSProperties | undefined = col
@@ -57,7 +63,9 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
       <header className="chat-heading">
         <div>
           <h1>Shop</h1>
-          <p className="shop-sub">Customize your profile. Earn +5 coins per message.</p>
+          <p className="shop-sub">
+            {user ? 'Saved to your account. Earn +5 coins per message.' : 'Sign in to buy and equip cosmetics on your account.'}
+          </p>
         </div>
         <div className="shop-wallet-bar">
           <span className="shop-coins">
@@ -67,18 +75,20 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
           <button
             type="button"
             className="chat-action"
-            disabled={!dailyReady}
-            onClick={() => {
-              if (shopActions.claimDaily()) setNotice('Claimed +100 daily coins!')
+            disabled={!dailyReady || busyId === 'daily'}
+            onClick={async () => {
+              setBusyId('daily')
+              const res = await shopActions.claimDaily()
+              setNotice(res.ok ? `Claimed +${res.awarded ?? 120} daily coins!` : (res.error ?? 'Could not claim.'))
+              setBusyId(null)
             }}
           >
             <Gift size={15} />
-            {dailyReady ? 'Daily +100' : 'Claimed'}
+            {dailyReady ? 'Daily +120' : user ? 'Claimed' : 'Sign in'}
           </button>
         </div>
       </header>
 
-      {/* Live Preview Card */}
       <div className={`shop-preview ${fx ? `shop-fx--${fx.value}` : ''}`}>
         <div className={`shop-avatar-wrap ${dec ? `shop-dec--${dec.value}` : ''}`}>
           <span className="chat-avatar shop-preview-avatar">{name.slice(0, 2).toUpperCase()}</span>
@@ -86,7 +96,7 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
         <div className="shop-preview-meta">
           <div className="shop-preview-name">
             <strong style={nameStyle}>{name}</strong>
-            {tags.map(t => (
+            {tags.map((t) => (
               <span key={t.id} className="shop-tag">{t.value}</span>
             ))}
           </div>
@@ -100,7 +110,7 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
 
       <div className="chat-switches shop-tabs" role="tablist" aria-label="Shop categories">
         <button type="button" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>All</button>
-        {KIND_ORDER.map(k => (
+        {KIND_ORDER.map((k) => (
           <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
             {KIND_ICONS[k]}
             {KIND_LABELS[k]}
@@ -115,9 +125,10 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
         <p className="chat-empty">You don’t own any items yet. Pick something above!</p>
       ) : (
         <div className="shop-grid">
-          {visible.map(item => {
+          {visible.map((item) => {
             const owned = shop.owned.includes(item.id)
             const worn = isEquipped(item, shop.equipped)
+            const busy = busyId === item.id
             return (
               <article key={item.id} className={`shop-card ${worn ? 'shop-card--worn' : ''}`}>
                 <div className={`shop-card__stage ${item.kind === 'profile_effect' ? `shop-fx--${item.value}` : ''}`}>
@@ -152,7 +163,13 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
                     <button
                       type="button"
                       className={worn ? 'chat-action' : 'chat-text-btn shop-btn-full'}
-                      onClick={() => shopActions.toggleEquip(item.id)}
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusyId(item.id)
+                        const err = await shopActions.toggleEquip(item.id)
+                        if (err) setNotice(err)
+                        setBusyId(null)
+                      }}
                     >
                       {worn && <Check size={14} />}
                       {worn ? 'Equipped' : 'Equip'}
@@ -161,10 +178,12 @@ export function ChatShop({ user }: { user: ChatUser | null }) {
                     <button
                       type="button"
                       className="chat-action shop-btn-full"
-                      disabled={shop.coins < item.price}
-                      onClick={() => {
-                        const err = shopActions.buy(item.id)
+                      disabled={!user || busy || shop.coins < item.price}
+                      onClick={async () => {
+                        setBusyId(item.id)
+                        const err = await shopActions.buy(item.id)
                         setNotice(err ?? `Purchased ${item.name}!`)
+                        setBusyId(null)
                       }}
                     >
                       <Coins size={13} />

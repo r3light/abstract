@@ -49,7 +49,6 @@ export type V3Settings = {
   // General
   searchEngine: SearchEngine
   musicPlayer: boolean
-  dynamicIsland: boolean
   widgetMode: WidgetMode
   clock24h: boolean
   showSeconds: boolean
@@ -126,7 +125,6 @@ const KEY = 'abstract-v4:settings:v2'
 const DEFAULTS: V3Settings = {
   searchEngine: 'google',
   musicPlayer: true,
-  dynamicIsland: true,
   widgetMode: 'quotes',
   clock24h: false,
   showSeconds: false,

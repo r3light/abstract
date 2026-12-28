@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { handleChatApi } from './api/chat-api'
 import { attachDynamo, handleDynamo } from './api/dynamo'
 import { handleApiRequest } from './api/index'
 import { serveVendor, EPOXY_FILE, STOMP_DIR } from './api/vendor'
@@ -38,6 +39,12 @@ function apiMiddleware(): Plugin {
       next()
     })
     server.middlewares.use((req, res, next) => {
+      if (req.url?.startsWith('/chat-api/')) {
+        void handleChatApi(req, res).then((handled) => {
+          if (!handled) next()
+        }).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(JSON.stringify({ error: 'Chat server error' })) })
+        return
+      }
       if (!req.url?.startsWith('/api/')) return next()
       void handleApiRequest(req, res).then((handled) => {
         if (!handled) next()
@@ -72,10 +79,11 @@ export default defineConfig(({ mode }) => {
     'SOUNDCLOUD_',
     'DYNAMO_',
     'WAF_',
+    'OPENDESK_',
+    'ABSTRACT_',
   ])
   for (const [key, value] of Object.entries(env)) process.env[key] ??= value
   // Keep server credentials private, including older names that start with VITE_.
-  const chatProxy = { '/chat-api': { target: 'http://127.0.0.1:8091', timeout: 0 } }
   return {
     envPrefix: 'PUBLIC_',
     plugins: [react(), apiMiddleware()],
@@ -90,7 +98,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.waf/**', '**/alerts.sqlite*'] }, proxy: chatProxy },
-    preview: { proxy: chatProxy },
+    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.waf/**', '**/.data/**', '**/alerts.sqlite*'] } },
   }
 })

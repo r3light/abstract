@@ -772,3 +772,25 @@
     gap: 6px;
   }
 }
+
+/* --- cherri-v3 additions: polls, typing, replies, inline edit, topics --- */
+.chat-topic { display: block; font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.chat-edited { font-size: 10.5px; color: var(--text-muted); }
+.chat-typing { padding: 4px 16px; font-size: 12px; color: var(--text-muted); font-style: italic; }
+.chat-reply-snippet { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-muted); margin-bottom: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-edit-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.chat-reaction-pill--me { border-color: var(--accent, #8b5cf6) !important; background: color-mix(in srgb, var(--accent, #8b5cf6) 18%, transparent) !important; }
+.chat-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; background: var(--outline-variant); flex: none; }
+.chat-dot--on { background: #22c55e; }
+.chat-new-ch { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.chat-poll-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
+.chat-polls-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+.chat-poll-card { border: 1px solid var(--outline-variant); border-radius: 10px; padding: 8px 10px; background: var(--surface); }
+.chat-poll-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.chat-poll-head small { color: var(--text-muted); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; }
+.chat-poll-options { display: flex; flex-direction: column; gap: 4px; }
+.chat-poll-opt { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); background: transparent; color: var(--text); cursor: pointer; overflow: hidden; font: inherit; font-size: 12.5px; text-align: left; }
+.chat-poll-opt--me { border-color: var(--accent, #8b5cf6); }
+.chat-poll-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent, #8b5cf6) 24%, transparent); pointer-events: none; transition: width 200ms ease; }
+.chat-poll-label, .chat-poll-pct { position: relative; z-index: 1; }
+.chat-poll-pct { color: var(--text-muted); font-size: 11.5px; }

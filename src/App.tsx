@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { DynamicIsland } from './components/DynamicIsland'
 import { HomePage } from './components/HomePage'
 import { type SettingsTab } from './components/SettingsPage'
 import { Sidebar, type NavId } from './components/Sidebar'
@@ -67,17 +66,8 @@ export default function App() {
   }
 
   return (
-    <div className="app" data-island={settings.dynamicIsland ? '' : undefined}>
+    <div className="app">
       <SilkBackground colors={auroraColors} lightMode={lightMode} paused={reduceMotion} />
-      {settings.dynamicIsland && (
-        <DynamicIsland
-          activePage={active}
-          topBarHidden={topBarHidden}
-          onShowTopBar={() => setTopBarHidden(false)}
-          onNavigate={selectPage}
-          onOpenSettings={setModalTab}
-        />
-      )}
       {!topBarHidden && (
         <Sidebar active={active} onSelect={selectPage} />
       )}
@@ -109,7 +99,7 @@ export default function App() {
           )}
         </Suspense>
       </main>
-      {!settings.dynamicIsland && active !== 'music' && settings.musicPlayer && (
+      {active !== 'music' && settings.musicPlayer && (
         <Suspense fallback={null}>
           <MiniPlayer onOpenMusic={() => selectPage('music')} />
         </Suspense>

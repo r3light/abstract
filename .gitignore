@@ -8,5 +8,6 @@ build/
 *.log
 graphify-out/
 .waf/
+.data/
 *.tsbuildinfo
 backend/target

@@ -11,7 +11,7 @@ import {
   User,
   ArrowLeft,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ACCENTS,
   CLOAK_PRESETS,
@@ -32,8 +32,7 @@ import {
   type UiScale,
   type WidgetMode,
 } from '../store/settings'
-import { ChatAccountForm } from './chat/ChatLogin'
-import { ProfileCustomization } from './ProfileCustomization'
+import { AccountPanel } from './AccountPanel'
 import { Dropdown } from './Dropdown'
 import './SettingsPage.css'
 
@@ -89,8 +88,6 @@ export function SettingsPage({
 }) {
   const s = useV3Settings()
   const [tab, setTab] = useState<SettingsTab>(initialTab)
-  const [username, setUsername] = useState('')
-  const [statusMsg, setStatusMsg] = useState('')
   const [recordingPanic, setRecordingPanic] = useState(false)
 
   useEffect(() => setTab(initialTab), [initialTab])
@@ -112,20 +109,6 @@ export function SettingsPage({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, recordingPanic])
-
-  const createProfile = (e: FormEvent) => {
-    e.preventDefault()
-    const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
-    if (!/[a-z0-9]/.test(clean)) {
-      setStatusMsg('Enter a username with at least one letter or number.')
-      return
-    }
-    updateV3Settings({
-      account: { username: clean, displayName: username.trim(), bio: '', avatarUrl: '' },
-    })
-    setStatusMsg('')
-    setUsername('')
-  }
 
   const launchAboutBlank = () => {
     const win = window.open('about:blank', '_blank')
@@ -154,125 +137,13 @@ export function SettingsPage({
         </header>
         {/* Scrollable bento workspace */}
         <div className="sm-stage">
-          {tab === 'account' && <ChatAccountForm />}
+          {tab === 'account' && <AccountPanel />}
           {tab === 'security' && (
             <section className="sm-card">
               <h2 className="sm-card__title">Firewall alerts</h2>
               <p className="sm-card__desc">Review blocked requests and rate limits with your admin token.</p>
               <a className="sm-pill-btn" href="/__waf/admin" target="_blank" rel="noopener noreferrer">Open admin panel <ExternalLink size={14} /></a>
             </section>
-          )}
-          {tab === 'account' && (
-            s.account ? (
-              <div className="sm-bento">
-                <div className="sm-card sm-card--span2 sm-hero">
-                  <div className="sm-hero__left">
-                    <div className="sm-avatar">
-                      {s.account.avatarUrl ? (
-                        <img src={s.account.avatarUrl} alt="" />
-                      ) : (
-                        s.account.displayName.slice(0, 1).toUpperCase()
-                      )}
-                    </div>
-                    <div>
-                      <div className="sm-hero__name">{s.account.displayName}</div>
-                      <div className="sm-hero__handle">@{s.account.username}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="sm-pill-btn"
-                    onClick={() => {
-                      updateV3Settings({ account: null })
-                      setStatusMsg('')
-                    }}
-                  >
-                    Remove profile
-                  </button>
-                </div>
-
-                <label className="sm-card">
-                  <span className="sm-card__title">Display name</span>
-                  <input
-                    className="sm-field"
-                    value={s.account.displayName}
-                    maxLength={60}
-                    onChange={(e) =>
-                      updateV3Settings({ account: { ...s.account!, displayName: e.target.value } })
-                    }
-                  />
-                </label>
-
-                <label className="sm-card">
-                  <span className="sm-card__title">Avatar URL</span>
-                  <input
-                    className="sm-field"
-                    placeholder="https://..."
-                    value={s.account.avatarUrl}
-                    onChange={(e) =>
-                      updateV3Settings({ account: { ...s.account!, avatarUrl: e.target.value } })
-                    }
-                  />
-                </label>
-
-                {([
-                  ['pronouns', 'Pronouns', 'e.g. they/them', 40],
-                  ['location', 'Location', 'City or region', 80],
-                  ['website', 'Website', 'https://example.com', 250],
-                ] as const).map(([field, label, placeholder, maxLength]) => (
-                  <label key={field} className="sm-card">
-                    <span className="sm-card__title">{label}</span>
-                    <input
-                      className="sm-field"
-                      placeholder={placeholder}
-                      maxLength={maxLength}
-                      value={s.account?.[field] ?? ''}
-                      onChange={(e) => updateV3Settings({ account: { ...s.account!, [field]: e.target.value } })}
-                    />
-                  </label>
-                ))}
-
-                <label className="sm-card sm-card--span2">
-                  <span className="sm-card__title">Bio</span>
-                  <textarea
-                    className="sm-area"
-                    rows={3}
-                    maxLength={300}
-                    placeholder="A few words about you..."
-                    value={s.account.bio}
-                    onChange={(e) => updateV3Settings({ account: { ...s.account!, bio: e.target.value } })}
-                  />
-                </label>
-
-                <ProfileCustomization account={s.account} />
-              </div>
-            ) : (
-              <form className="sm-auth" onSubmit={createProfile}>
-                <div className="sm-card sm-card--span2 sm-auth__card">
-                  <h3>Create a local profile</h3>
-                  <p className="sm-card__desc">
-                    Your profile and preferences are stored in this browser.
-                  </p>
-                  <div className="sm-auth__inputs">
-                    <input
-                      className="sm-field"
-                      placeholder="Username"
-                      aria-label="Username"
-                      maxLength={32}
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                    />
-                  </div>
-                  {statusMsg && <span className="sm-note">{statusMsg}</span>}
-                  <div className="sm-auth__btns">
-                    <button type="submit" className="sm-pill-btn sm-pill-btn--accent">
-                      Create profile
-                    </button>
-                  </div>
-                </div>
-              </form>
-            )
           )}
 
           {tab === 'general' && (
@@ -342,13 +213,6 @@ export function SettingsPage({
                   />
                 </div>
               )}
-
-              <ToggleTile
-                title="Dynamic Island"
-                desc="Curved top notch showing live music, active games, and status"
-                on={s.dynamicIsland}
-                onChange={(dynamicIsland) => updateV3Settings({ dynamicIsland })}
-              />
 
               <ToggleTile
                 title="Music player"
@@ -715,12 +579,12 @@ export function SettingsPage({
                 <span className="sm-card__desc">Wisp, Epoxy & Scramjet</span>
               </div>
               <div className="sm-card">
-                <span className="sm-card__title">x8rr / dynamic-notch</span>
-                <a href="https://github.com/x8rr/dynamic-notch" target="_blank" rel="noopener noreferrer">Curved Dynamic Island notch design</a>
-              </div>
-              <div className="sm-card">
                 <span className="sm-card__title">x8rr / cherri-v3</span>
                 <a href="https://github.com/x8rr/cherri-v3" target="_blank" rel="noopener noreferrer">Music API, chat shop & cosmetics</a>
+              </div>
+              <div className="sm-card">
+                <span className="sm-card__title">lucideproxy / opendesk</span>
+                <a href="https://github.com/lucideproxy/opendesk" target="_blank" rel="noopener noreferrer">Remote desktop host pairing & grants</a>
               </div>
               <div className="sm-card">
                 <span className="sm-card__title">Stoat for Web</span>

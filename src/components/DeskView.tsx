@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getDeviceFingerprint } from '../lib/device-id'
+import { OpenDeskPanel } from './OpenDeskPanel'
 import './DeskView.css'
 
 type DeskMode = 'idle' | 'host' | 'viewer'
@@ -40,6 +41,7 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
 }
 
 export function DeskView({ topBarHidden }: { topBarHidden: boolean }) {
+  const [engine, setEngine] = useState<'opendesk' | 'webrtc'>('opendesk')
   const [mode, setMode] = useState<DeskMode>('idle')
   const [codeInput, setCodeInput] = useState('')
   const [hostCode, setHostCode] = useState('')
@@ -306,10 +308,14 @@ export function DeskView({ topBarHidden }: { topBarHidden: boolean }) {
             <Monitor size={18} />
             <div>
               <h1>Abstract Desk</h1>
-              <span>Peer-to-peer WebRTC remote desktop in your browser</span>
+              <span>{engine === 'opendesk' ? 'Powered by lucideproxy/opendesk' : 'Peer-to-peer WebRTC browser screen share'}</span>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="chat-switches" aria-label="Remote desktop engine">
+              <button type="button" aria-pressed={engine === 'opendesk'} onClick={() => setEngine('opendesk')}>OpenDesk</button>
+              <button type="button" aria-pressed={engine === 'webrtc'} onClick={() => setEngine('webrtc')}>Browser WebRTC</button>
+            </div>
             <div className="desk-status" title="Cloudflare WebRTC Relay">
               <span>CF Relay: {relayMode === 'turn+stun' ? 'TURN' : 'STUN'}</span>
               {latencyMs !== null && <strong style={{ color: '#4ade80' }}>{latencyMs}ms</strong>}
@@ -323,7 +329,9 @@ export function DeskView({ topBarHidden }: { topBarHidden: boolean }) {
 
         {error && <div className="desk-error" role="alert">{error}</div>}
 
-        {mode === 'idle' ? (
+        {engine === 'opendesk' && mode === 'idle' ? (
+          <OpenDeskPanel />
+        ) : mode === 'idle' ? (
           <div className="desk-bento">
             <div className="desk-card">
               <div className="desk-card__icon"><MonitorUp size={20} /></div>

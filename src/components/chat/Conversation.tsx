@@ -1,10 +1,9 @@
-import { ArrowUp, Copy, Hash, MessageCircle, Pin, Reply, Search, Smile, Users, X } from 'lucide-react'
+import { ArrowUp, BarChart3, Check, Copy, Hash, Lock, MessageCircle, Pencil, Pin, Reply, Search, Smile, Trash2, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { chatApi, ChatError, mergeMessages, type ChatUser, type Message } from './api'
+import { chatApi, ChatError, isStaffRole, mergeMessages, type ChatUser, type Message, type Poll } from './api'
 import { EMOJI_GROUPS, expandSlashCommand, formatChatText, QUICK_REACTIONS } from './chatFormat'
-import { findItem, shopActions, useShopStore, type ShopItem } from './shopData'
-
-type ReactionsMap = Record<string, Record<string, number>>
+import { PollsPanel } from './PollsPanel'
+import { findItem, shopActions, type ShopItem } from './shopData'
 
 function friendlyTime(iso: string): string {
   const d = new Date(iso)
@@ -24,20 +23,19 @@ function dayLabel(iso: string): string {
   return new Date(iso).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-function loadReactions(storageKey: string): ReactionsMap {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
+function nameStyleFor(u: ChatUser): CSSProperties | undefined {
+  const col = findItem(u.equipped?.username_color)
+  if (!col) return undefined
+  return col.gradient ? { backgroundImage: col.gradient, WebkitBackgroundClip: 'text', color: 'transparent' } : { color: col.value }
 }
 
-export function Conversation({ user, direct, id, title, onAccount, onExpired }: {
-  user: ChatUser | null; direct: boolean; id: string; title: string
+export function Conversation({ user, direct, id, title, topic, locked, onAccount, onExpired }: {
+  user: ChatUser | null; direct: boolean; id: string; title: string; topic?: string; locked?: boolean
   onAccount: () => void; onExpired: () => void
 }) {
   const [messages, setMessages] = useState<Message[]>([])
+  const [polls, setPolls] = useState<Poll[]>([])
+  const [members, setMembers] = useState<ChatUser[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [older, setOlder] = useState(false)
@@ -47,32 +45,19 @@ export function Conversation({ user, direct, id, title, onAccount, onExpired }: 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [pinsOpen, setPinsOpen] = useState(false)
+  const [pollsOpen, setPollsOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const reactKey = `abstract-v4:chat:react:${direct ? 'dm' : 'ch'}:${id}`
-  const pinKey = `abstract-v4:chat:pins:${direct ? 'dm' : 'ch'}:${id}`
-  const [reactions, setReactions] = useState<ReactionsMap>(() => loadReactions(reactKey))
-  const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(pinKey) ?? '[]')
-      return Array.isArray(parsed) ? parsed : []
-    } catch {
-      return []
-    }
-  })
-  const shop = useShopStore()
-  const myDec = findItem(shop.equipped.avatar_decoration)
-  const myCol = findItem(shop.equipped.username_color)
-  const myTags = shop.equipped.name_tag.map(findItem).filter(Boolean) as ShopItem[]
-  const myNameStyle: CSSProperties | undefined = myCol
-    ? myCol.gradient
-      ? { backgroundImage: myCol.gradient, WebkitBackgroundClip: 'text', color: 'transparent' }
-      : { color: myCol.value }
-    : undefined
+  const [typers, setTypers] = useState<Record<string, { name: string; until: number }>>({})
+  const lastTypeSent = useRef(0)
   const log = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const endpoint = '/' + (direct ? 'direct' : 'channels') + '/' + encodeURIComponent(id) + '/messages'
+  const typingEndpoint = '/' + (direct ? 'direct' : 'channels') + '/' + encodeURIComponent(id) + '/typing'
+
   const report = useCallback((e: unknown) => {
     if (e instanceof ChatError && e.status === 401) onExpired()
     else setError((e as Error).message)
@@ -89,7 +74,7 @@ export function Conversation({ user, direct, id, title, onAccount, onExpired }: 
       try {
         const list = await chatApi<Message[]>(endpoint)
         if (!active) return
-        setMessages(old => mergeMessages(old, list))
+        setMessages((old) => mergeMessages(old, list))
         if (first) { setOlder(list.length === 50); first = false }
         setError('')
       } catch (e) {
@@ -100,245 +85,357 @@ export function Conversation({ user, direct, id, title, onAccount, onExpired }: 
       } finally { pending = false; if (active) setLoading(false) }
     }
     void refresh()
-    const events = direct ? undefined : new EventSource('/chat-api/events')
-    events?.addEventListener('ready', refresh)
-    events?.addEventListener('message', e => {
+    if (!direct) {
+      chatApi<Poll[]>(`/channels/${encodeURIComponent(id)}/polls`).then((p) => { if (active) setPolls(p) }).catch(() => {})
+      chatApi<ChatUser[]>('/members').then((m) => { if (active) setMembers(m) }).catch(() => {})
+    }
+    const events = new EventSource('/chat-api/events')
+    events.addEventListener('ready', refresh)
+    events.addEventListener('message', (e) => {
       if (!active) return
-      const message = JSON.parse(e.data) as Message
-      if (message.channelId === id) setMessages(old => mergeMessages(old, [message]))
+      const msg = JSON.parse(e.data) as Message
+      if (msg.channelId === id) setMessages((old) => mergeMessages(old, [msg]))
     })
-    const timer = setInterval(refresh, direct ? 4000 : 15000)
+    events.addEventListener('message_edit', (e) => {
+      if (!active) return
+      const msg = JSON.parse(e.data) as Message
+      if (msg.channelId === id) setMessages((old) => old.map((m) => (m.id === msg.id ? msg : m)))
+    })
+    events.addEventListener('message_delete', (e) => {
+      if (!active) return
+      const payload = JSON.parse(e.data) as { channelId: string; id: string }
+      if (payload.channelId === id) setMessages((old) => old.filter((m) => m.id !== payload.id))
+    })
+    events.addEventListener('reaction', (e) => {
+      if (!active) return
+      const payload = JSON.parse(e.data) as { channelId: string; id: string; reactions: Message['reactions'] }
+      if (payload.channelId === id) {
+        setMessages((old) => old.map((m) => (m.id === payload.id ? {
+          ...m,
+          reactions: (payload.reactions ?? []).map((r) => {
+            const mine = m.reactions?.find((x) => x.emoji === r.emoji)?.me ?? false
+            return { ...r, me: mine }
+          }),
+        } : m)))
+      }
+    })
+    events.addEventListener('pin', (e) => {
+      if (!active) return
+      const payload = JSON.parse(e.data) as { channelId: string; id: string; pinned: boolean }
+      if (payload.channelId === id) setMessages((old) => old.map((m) => (m.id === payload.id ? { ...m, pinned: payload.pinned } : m)))
+    })
+    events.addEventListener('typing', (e) => {
+      if (!active) return
+      const payload = JSON.parse(e.data) as { channelId: string; userId: string; username: string }
+      if (payload.channelId === id && payload.userId !== user.id) {
+        setTypers((prev) => ({ ...prev, [payload.userId]: { name: payload.username, until: Date.now() + 3500 } }))
+      }
+    })
+    events.addEventListener('poll_update', (e) => {
+      if (!active || direct) return
+      const poll = JSON.parse(e.data) as Poll
+      if (poll.channelId === id) {
+        setPolls((prev) => {
+          const exists = prev.some((p) => p.id === poll.id)
+          if (!exists) return [poll, ...prev]
+          return prev.map((p) => (p.id === poll.id ? { ...poll, myVote: p.myVote } : p))
+        })
+      }
+    })
+    const timer = setInterval(refresh, direct ? 6000 : 20000)
+    const prune = setInterval(() => {
+      const now = Date.now()
+      setTypers((prev) => {
+        const next: typeof prev = {}
+        let changed = false
+        for (const [k, v] of Object.entries(prev)) {
+          if (v.until > now) next[k] = v
+          else changed = true
+        }
+        return changed ? next : prev
+      })
+    }, 1000)
     document.addEventListener('visibilitychange', refresh)
-    return () => { active = false; events?.close(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
+    return () => { active = false; events.close(); clearInterval(timer); clearInterval(prune); document.removeEventListener('visibilitychange', refresh) }
   }, [direct, endpoint, id, report, user])
+
   const last = messages.at(-1)?.id
   useEffect(() => { if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight }, [last])
+
+  function notifyTyping() {
+    if (!user || Date.now() - lastTypeSent.current < 2000) return
+    lastTypeSent.current = Date.now()
+    void chatApi(typingEndpoint, {}).catch(() => {})
+  }
 
   async function loadOlder() {
     setLoading(true)
     try {
       const list = await chatApi<Message[]>(endpoint + '?before=' + messages[0].id)
-      setMessages(old => mergeMessages(old, list)); setOlder(list.length === 50)
+      setMessages((old) => mergeMessages(old, list)); setOlder(list.length === 50)
     } catch (e) { report(e) }
     finally { setLoading(false) }
   }
+
   async function send(e: FormEvent) {
     e.preventDefault()
     if (!user) { onAccount(); return }
     const expanded = expandSlashCommand(draft)
     if (!expanded || busy) return
-    const payloadText = replyTo
-      ? `> @${replyTo.user.username}: ${replyTo.text.slice(0, 80).replace(/\n/g, ' ')}\n${expanded}`
-      : expanded
     setBusy(true); setError('')
     try {
-      const message = await chatApi<Message>(endpoint, { text: payloadText })
+      const message = await chatApi<Message>(endpoint, { text: expanded, replyToId: replyTo?.id })
       follow.current = true
-      setMessages(old => mergeMessages(old, [message]))
+      setMessages((old) => mergeMessages(old, [message]))
       setDraft('')
       setReplyTo(null)
       setEmojiOpen(false)
-      shopActions.awardCoins(5)
+      if (!direct) shopActions.awardCoins(5)
     } catch (e) { report(e) }
     finally { setBusy(false) }
   }
-  function toggleReaction(msgId: string, emoji: string) {
-    setReactions(prev => {
-      const cur = { ...(prev[msgId] ?? {}) }
-      cur[emoji] = (cur[emoji] ?? 0) + 1
-      const next = { ...prev, [msgId]: cur }
-      try { localStorage.setItem(reactKey, JSON.stringify(next)) } catch {}
-      return next
-    })
+
+  async function saveEdit(msgId: string) {
+    if (!editDraft.trim()) return
+    try {
+      const updated = await chatApi<Message>(`${endpoint}/${msgId}`, { text: editDraft.trim() }, 'PATCH')
+      setMessages((old) => old.map((m) => (m.id === msgId ? updated : m)))
+      setEditingId(null); setEditDraft('')
+    } catch (e) { report(e) }
   }
-  function togglePin(msgId: string) {
-    setPinnedIds(prev => {
-      const next = prev.includes(msgId) ? prev.filter(x => x !== msgId) : [...prev, msgId]
-      try { localStorage.setItem(pinKey, JSON.stringify(next)) } catch {}
-      return next
-    })
+
+  async function deleteMsg(msgId: string) {
+    try {
+      await chatApi(`${endpoint}/${msgId}`, undefined, 'DELETE')
+      setMessages((old) => old.filter((m) => m.id !== msgId))
+    } catch (e) { report(e) }
   }
+
+  async function toggleReaction(msgId: string, emoji: string) {
+    if (!user) return
+    try {
+      const res = await chatApi<{ id: string; reactions: Message['reactions'] }>(`${endpoint}/${msgId}/react`, { emoji })
+      setMessages((old) => old.map((m) => (m.id === msgId ? { ...m, reactions: res.reactions } : m)))
+    } catch (e) { report(e) }
+  }
+
+  async function togglePin(msgId: string) {
+    if (!user) return
+    try {
+      const res = await chatApi<{ id: string; pinned: boolean }>(`${endpoint}/${msgId}/pin`, {})
+      setMessages((old) => old.map((m) => (m.id === msgId ? { ...m, pinned: res.pinned } : m)))
+    } catch (e) { report(e) }
+  }
+
   function copyMessage(m: Message) {
     void navigator.clipboard?.writeText(m.text).then(() => {
       setCopiedId(m.id)
-      window.setTimeout(() => setCopiedId(cur => (cur === m.id ? null : cur)), 1200)
+      window.setTimeout(() => setCopiedId((cur) => (cur === m.id ? null : cur)), 1200)
     }).catch(() => {})
   }
-  const pinnedMessages = messages.filter(m => pinnedIds.includes(m.id))
+
+  const pinnedMessages = messages.filter((m) => m.pinned)
   const filteredMessages = searchQuery.trim()
-    ? messages.filter(m =>
+    ? messages.filter((m) =>
         m.text.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
         m.user.username.toLowerCase().includes(searchQuery.trim().toLowerCase()),
       )
     : messages
-  const authors = [...new Set([
-    ...(direct && user ? [user.username, title] : []),
-    ...messages.map(m => m.user.username),
-  ])].sort()
-  const Icon = direct ? MessageCircle : Hash
+  const activeTypers = Object.values(typers).map((t) => t.name)
+  const Icon = direct ? MessageCircle : locked ? Lock : Hash
+
   return <div className="chat-convo-layout">
     <div className="chat-conversation">
-      <header className="chat-heading"><h1><Icon size={20} />{title}</h1>
-        {user && (
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="chat-tool" aria-label="Pinned messages" title={`Pinned messages (${pinnedMessages.length})`} aria-expanded={pinsOpen} onClick={() => setPinsOpen(v => !v)}><Pin size={16} /></button>
-            <button className="chat-tool" aria-label="Search messages" title="Search messages" aria-expanded={searchOpen} onClick={() => setSearchOpen(v => !v)}><Search size={16} /></button>
-            <button className="chat-tool" aria-label="Toggle participants" title="Participants" aria-expanded={people} onClick={() => setPeople(!people)}><Users size={17} /></button>
-          </div>
-        )}
+      <header className="chat-heading">
+        <div>
+          <h1><Icon size={18} />{title}</h1>
+          {topic && <small className="chat-topic">{topic}</small>}
+        </div>
+        <div className="chat-heading-actions">
+          <button type="button" className="chat-tool" aria-label="Search messages" aria-pressed={searchOpen} title="Search messages" onClick={() => { setSearchOpen((v) => !v); setSearchQuery('') }}>
+            <Search size={16} />
+          </button>
+          <button type="button" className="chat-tool" aria-label="Pinned messages" aria-pressed={pinsOpen} title={`Pinned (${pinnedMessages.length})`} onClick={() => setPinsOpen((v) => !v)}>
+            <Pin size={16} />
+          </button>
+          {!direct && (
+            <button type="button" className="chat-tool" aria-label="Polls" aria-pressed={pollsOpen} title={`Polls (${polls.length})`} onClick={() => setPollsOpen((v) => !v)}>
+              <BarChart3 size={16} />
+            </button>
+          )}
+          <button type="button" className="chat-tool chat-tool--members" aria-label="Toggle members" aria-pressed={people} title="Members" onClick={() => setPeople((v) => !v)}>
+            <Users size={16} />
+          </button>
+        </div>
       </header>
-      {pinsOpen && user && (
-        <div className="chat-search" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, opacity: 0.75 }}>
-            <strong>Pinned messages ({pinnedMessages.length})</strong>
-            <button type="button" className="chat-tool" onClick={() => setPinsOpen(false)}><X size={14} /></button>
+
+      {searchOpen && (
+        <div className="chat-search-bar">
+          <Search size={14} />
+          <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={`Search in ${direct ? '@' : '#'}${title}...`} autoFocus />
+          {searchQuery && <button type="button" className="chat-tool" aria-label="Clear search" onClick={() => setSearchQuery('')}><X size={14} /></button>}
+        </div>
+      )}
+
+      {pinsOpen && (
+        <div className="chat-pins-bar" role="region" aria-label="Pinned messages">
+          <div className="chat-pins-head">
+            <span><Pin size={13} /> Pinned ({pinnedMessages.length})</span>
+            <button type="button" className="chat-tool" aria-label="Close pins" onClick={() => setPinsOpen(false)}><X size={14} /></button>
           </div>
           {pinnedMessages.length === 0 ? (
-            <span style={{ fontSize: 12, opacity: 0.6 }}>No pinned messages yet. Click the pin icon on any message.</span>
+            <p className="chat-pins-empty">No pinned messages yet. Click the pin icon on any message.</p>
           ) : (
-            pinnedMessages.map(pm => (
-              <div key={pm.id} style={{ fontSize: 12.5, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.05)' }}>
-                <strong>{pm.user.username}: </strong>{pm.text.slice(0, 120)}
+            pinnedMessages.map((pm) => (
+              <div key={pm.id} className="chat-pin-item">
+                <strong>{pm.user.username}</strong>
+                <span>{pm.text.slice(0, 120)}</span>
+                <button type="button" className="chat-tool" aria-label="Unpin" onClick={() => togglePin(pm.id)}><X size={12} /></button>
               </div>
             ))
           )}
         </div>
       )}
-      {searchOpen && user && (
-        <label className="chat-search">
-          <Search size={15} />
-          <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Filter messages in this conversation" autoFocus />
-        </label>
+
+      {pollsOpen && !direct && (
+        <PollsPanel channelId={id} user={user} polls={polls} onChange={setPolls} onClose={() => setPollsOpen(false)} />
       )}
+
       {error && <p className="chat-error" role="alert">{error}</p>}
-      <div ref={log} className="chat-messages" role="log" aria-label="Messages" onScroll={e => {
+      <div className="chat-log" ref={log} onScroll={(e) => {
         const el = e.currentTarget
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64
       }}>
-        {older && messages.length > 0 && <button className="chat-text-btn" disabled={loading} onClick={loadOlder}>Load older messages</button>}
-        {!user ? <p className="chat-empty">Connect your chat account to read and send messages.</p> :
-          loading && !messages.length ? <p role="status">Loading messages…</p> :
-          !error && !filteredMessages.length && <p className="chat-empty">{searchQuery.trim() ? 'No matching messages.' : 'No messages yet.'}</p>}
-        {filteredMessages.map((m, idx) => {
-          const prev = filteredMessages[idx - 1]
-          const sameDay = prev && new Date(prev.createdAt).toDateString() === new Date(m.createdAt).toDateString()
-          const grouped = Boolean(
-            sameDay &&
-            prev.user.username === m.user.username &&
-            new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < 5 * 60_000,
-          )
-          const isMe = Boolean(user && m.user.username === user.username)
-          const mentionsMe = Boolean(user && !isMe && m.text.toLowerCase().includes('@' + user.username.toLowerCase()))
-          const isPinned = pinnedIds.includes(m.id)
-          const msgReacts = reactions[m.id] ?? {}
-          const reactEntries = Object.entries(msgReacts).filter(([, c]) => c > 0)
-          return (
-            <div key={m.id}>
-              {!sameDay && (
-                <div className="bz-divider" role="separator">
-                  <span>{dayLabel(m.createdAt)}</span>
-                </div>
-              )}
-              <article className={`bz-row ${grouped ? 'bz-row--grouped' : ''} ${mentionsMe ? 'bz-row--ping' : ''}`}>
-                <div className="bz-gutter">
-                  {grouped ? (
-                    <time className="bz-gutter-time" dateTime={m.createdAt}>{shortClock(m.createdAt)}</time>
-                  ) : (
-                    <span className={`shop-avatar-wrap ${isMe && myDec ? `shop-dec--${myDec.value}` : ''}`}>
-                      <span className="chat-avatar bz-avatar">{m.user.username.slice(0, 2).toUpperCase()}</span>
-                    </span>
-                  )}
-                </div>
-                <div className="bz-body">
-                  {!grouped && (
-                    <div className="bz-meta">
-                      <strong style={isMe ? myNameStyle : undefined}>{m.user.username}</strong>
-                      {isMe && myTags.map(t => <span key={t.id} className="shop-tag">{t.value}</span>)}
-                      {isPinned && <span className="shop-tag">Pinned</span>}
-                      <time dateTime={m.createdAt}>{friendlyTime(m.createdAt)}</time>
+        {!user ? <div className="chat-welcome"><h2><Icon size={22} />{title}</h2><p>Sign in to your Abstract account to join this conversation.</p><button className="chat-action" onClick={onAccount}>Sign in</button></div> : <>
+          {older && !searchQuery && <button className="chat-text-btn" disabled={loading} onClick={loadOlder}>Load older messages</button>}
+          {!loading && !filteredMessages.length && (
+            <div className="chat-welcome">
+              <h2><Icon size={22} />{searchQuery ? 'No matches' : title}</h2>
+              <p>{searchQuery ? `Nothing matched "${searchQuery}".` : 'Start the conversation. Try /shrug, /flip, /roll, /lenny, or markdown.'}</p>
+            </div>
+          )}
+          {filteredMessages.map((m, i) => {
+            const prev = filteredMessages[i - 1]
+            const prevDay = prev ? dayLabel(prev.createdAt) : ''
+            const curDay = dayLabel(m.createdAt)
+            const newDay = curDay !== prevDay
+            const sameAuthor = !newDay && !m.replyTo && prev && prev.user.id === m.user.id && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < 5 * 60_000
+            const dec = findItem(m.user.equipped?.avatar_decoration)
+            const tags = (m.user.equipped?.name_tag ?? []).map(findItem).filter(Boolean) as ShopItem[]
+            const rxList = m.reactions ?? []
+            const canEdit = user && m.user.id === user.id
+            const canDelete = user && (m.user.id === user.id || isStaffRole(user.role))
+            return <div key={m.id}>
+              {newDay && <div className="chat-day-sep"><span>{curDay}</span></div>}
+              <article className={`chat-message${sameAuthor ? ' chat-message--grouped' : ''}${m.pinned ? ' chat-message--pinned' : ''}`}>
+                {sameAuthor ? (
+                  <time className="chat-gutter-time" dateTime={m.createdAt}>{shortClock(m.createdAt)}</time>
+                ) : (
+                  <span className={`shop-avatar-wrap ${dec ? `shop-dec--${dec.value}` : ''}`}>
+                    <span className="chat-avatar">{(m.user.displayName || m.user.username).slice(0, 1).toUpperCase()}</span>
+                  </span>
+                )}
+                <div className="chat-message-body">
+                  {m.replyTo && (
+                    <div className="chat-reply-snippet">
+                      <Reply size={11} /> <strong>@{m.replyTo.username}</strong> <span>{m.replyTo.text}</span>
                     </div>
                   )}
-                  <p className="bz-text">{formatChatText(m.text)}</p>
-                  {reactEntries.length > 0 && (
-                    <div className="chat-msg-reactions">
-                      {reactEntries.map(([em, count]) => (
-                        <button key={em} type="button" className="chat-react-pill" onClick={() => toggleReaction(m.id, em)}>
-                          {em} <span>{count}</span>
+                  {!sameAuthor && (
+                    <div className="chat-message-head">
+                      <strong style={nameStyleFor(m.user)}>{m.user.displayName || m.user.username}</strong>
+                      {m.user.role && m.user.role !== 'user' && <span className="shop-tag">{m.user.role.toUpperCase()}</span>}
+                      {tags.map((t) => <span key={t.id} className="shop-tag">{t.value}</span>)}
+                      <time dateTime={m.createdAt}>{friendlyTime(m.createdAt)}</time>
+                      {m.editedAt && <small className="chat-edited">(edited)</small>}
+                      {m.pinned && <Pin size={11} className="chat-pin-badge" aria-label="Pinned" />}
+                    </div>
+                  )}
+                  {editingId === m.id ? (
+                    <div className="chat-edit-row">
+                      <input className="sm-field" value={editDraft} onChange={(e) => setEditDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void saveEdit(m.id); if (e.key === 'Escape') setEditingId(null) }} autoFocus />
+                      <button type="button" className="chat-tool" aria-label="Save edit" onClick={() => saveEdit(m.id)}><Check size={14} /></button>
+                      <button type="button" className="chat-tool" aria-label="Cancel edit" onClick={() => setEditingId(null)}><X size={14} /></button>
+                    </div>
+                  ) : (
+                    <p>{formatChatText(m.text)}</p>
+                  )}
+                  {rxList.length > 0 && (
+                    <div className="chat-reactions">
+                      {rxList.map((r) => (
+                        <button key={r.emoji} type="button" className={`chat-reaction-pill${r.me ? ' chat-reaction-pill--me' : ''}`} onClick={() => toggleReaction(m.id, r.emoji)}>
+                          <span>{r.emoji}</span><small>{r.count}</small>
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
-                <div className="bz-toolbar" aria-label="Message actions">
-                  {QUICK_REACTIONS.map(em => (
-                    <button key={em} type="button" onClick={() => toggleReaction(m.id, em)} title={`React ${em}`}>{em}</button>
+                <div className="chat-msg-actions" role="toolbar" aria-label="Message actions">
+                  {QUICK_REACTIONS.slice(0, 3).map((em) => (
+                    <button key={em} type="button" title={`React ${em}`} onClick={() => toggleReaction(m.id, em)}>{em}</button>
                   ))}
-                  <button type="button" onClick={() => setReplyTo(m)} title="Reply"><Reply size={13} /></button>
-                  <button type="button" onClick={() => togglePin(m.id)} title={isPinned ? 'Unpin' : 'Pin'}><Pin size={13} /></button>
-                  <button type="button" onClick={() => copyMessage(m)} title={copiedId === m.id ? 'Copied!' : 'Copy text'}><Copy size={13} /></button>
+                  <button type="button" title="Reply" aria-label="Reply" onClick={() => setReplyTo(m)}><Reply size={13} /></button>
+                  {canEdit && <button type="button" title="Edit" aria-label="Edit" onClick={() => { setEditingId(m.id); setEditDraft(m.text) }}><Pencil size={13} /></button>}
+                  <button type="button" title={m.pinned ? 'Unpin' : 'Pin'} aria-label="Pin" onClick={() => togglePin(m.id)}><Pin size={13} /></button>
+                  <button type="button" title="Copy text" aria-label="Copy text" onClick={() => copyMessage(m)}>
+                    {copiedId === m.id ? '✓' : <Copy size={13} />}
+                  </button>
+                  {canDelete && <button type="button" title="Delete" aria-label="Delete" onClick={() => deleteMsg(m.id)}><Trash2 size={13} /></button>}
                 </div>
               </article>
             </div>
-          )
-        })}
+          })}
+        </>}
       </div>
-      {user && replyTo && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', fontSize: 12, background: 'rgba(255,255,255,0.05)', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            Replying to <strong>@{replyTo.user.username}</strong>: {replyTo.text.slice(0, 70)}
-          </span>
-          <button type="button" className="chat-tool" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={14} /></button>
+
+      {activeTypers.length > 0 && (
+        <div className="chat-typing" role="status">
+          {activeTypers.join(', ')} {activeTypers.length === 1 ? 'is' : 'are'} typing…
         </div>
       )}
-      {user && emojiOpen && (
-        <div style={{ padding: '10px 12px', borderTop: '1px solid rgba(255,255,255,0.08)', background: 'rgba(18,18,22,0.94)', display: 'grid', gap: 8 }}>
-          {EMOJI_GROUPS.map(g => (
-            <div key={g.label}>
-              <div style={{ fontSize: 11, opacity: 0.6, marginBottom: 4 }}>{g.label}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {g.emojis.map(em => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => setDraft(d => d + em)}
-                    style={{ background: 'transparent', border: 0, cursor: 'pointer', fontSize: 17, padding: '2px 4px', borderRadius: 6 }}
-                  >
-                    {em}
-                  </button>
+
+      {replyTo && (
+        <div className="chat-reply-bar">
+          <Reply size={13} />
+          <span>Replying to <strong>@{replyTo.user.username}</strong>: {replyTo.text.slice(0, 70)}</span>
+          <button type="button" className="chat-tool" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={13} /></button>
+        </div>
+      )}
+
+      {emojiOpen && (
+        <div className="chat-emoji-picker" role="dialog" aria-label="Emoji picker">
+          {EMOJI_GROUPS.map((g) => (
+            <div key={g.label} className="chat-emoji-group">
+              <small>{g.label}</small>
+              <div className="chat-emoji-grid">
+                {g.emojis.map((em) => (
+                  <button key={em} type="button" onClick={() => { setDraft((d) => d + em); setEmojiOpen(false) }}>{em}</button>
                 ))}
               </div>
             </div>
           ))}
         </div>
       )}
-      {user ? <form className="chat-composer" onSubmit={send}>
-        <button type="button" className="chat-tool" aria-label="Emoji picker" title="Emoji picker" onClick={() => setEmojiOpen(v => !v)}><Smile size={18} /></button>
-        <textarea aria-label={'Message ' + title} value={draft} maxLength={4000} rows={1} disabled={busy} onChange={e => setDraft(e.target.value)}
-          placeholder={'Message ' + (direct ? '@' : '#') + title + ' (supports **bold**, `code`, /shrug)'} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(e) } }}/>
-        {draft.length > 200 && <span style={{ fontSize: 11, opacity: 0.6, alignSelf: 'center', paddingRight: 4 }}>{draft.length}/4000</span>}
-        <button className="chat-action chat-send" disabled={!draft.trim() || busy} aria-label="Send message"><ArrowUp size={18}/></button>
-      </form> : <button className="chat-action chat-connect" onClick={onAccount}>Connect chat account</button>}
+
+      <form className="chat-composer" onSubmit={send}>
+        <button type="button" className="chat-tool chat-composer-emoji" aria-label="Emoji picker" onClick={() => setEmojiOpen((v) => !v)}><Smile size={18} /></button>
+        <input aria-label="Message" value={draft} maxLength={4000} disabled={busy || Boolean(locked && !isStaffRole(user?.role))}
+          onChange={(e) => { setDraft(e.target.value); notifyTyping() }}
+          placeholder={locked && !isStaffRole(user?.role) ? 'This channel is locked' : user ? `Message ${direct ? '@' : '#'}${title} (/shrug, /flip, /roll)` : 'Sign in to chat'} />
+        <button className="chat-send" disabled={busy || !draft.trim()} aria-label="Send"><ArrowUp size={18} /></button>
+      </form>
     </div>
-    {user && people && (
-      <aside className="chat-participants" aria-label="Participants">
-        <h2>Participants <span>{authors.length}</span></h2>
-        {authors.length === 0 ? (
-          <p className="chat-rail-empty">No participants yet.</p>
-        ) : (
-          <ul>
-            {authors.map(name => {
-              const isMe = user && name === user.username
-              return (
-                <li key={name}>
-                  <span className={`shop-avatar-wrap ${isMe && myDec ? `shop-dec--${myDec.value}` : ''}`}>
-                    <span className="chat-avatar">{name.slice(0, 2).toUpperCase()}</span>
-                  </span>
-                  <span className="chat-participant-name" style={isMe ? myNameStyle : undefined}>{name}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+
+    {people && (
+      <aside className="chat-members" aria-label="Members">
+        <h3>{direct ? 'People' : `Members — ${members.length}`}</h3>
+        {(direct ? (user ? [user, { id: 'peer', username: title }] : []) : members).map((m) => (
+          <div className="chat-member" key={m.id}>
+            <span className="chat-avatar">{(m.displayName || m.username).slice(0, 1).toUpperCase()}</span>
+            <span style={nameStyleFor(m)}>{m.displayName || m.username}</span>
+            {m.online && <span className="chat-dot chat-dot--on" aria-label="Online" />}
+          </div>
+        ))}
       </aside>
     )}
   </div>
