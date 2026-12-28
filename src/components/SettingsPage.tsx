@@ -583,10 +583,6 @@ export function SettingsPage({
                 <a href="https://github.com/x8rr/cherri-v3" target="_blank" rel="noopener noreferrer">Music API, chat shop & cosmetics</a>
               </div>
               <div className="sm-card">
-                <span className="sm-card__title">lucideproxy / opendesk</span>
-                <a href="https://github.com/lucideproxy/opendesk" target="_blank" rel="noopener noreferrer">Remote desktop host pairing & grants</a>
-              </div>
-              <div className="sm-card">
                 <span className="sm-card__title">Stoat for Web</span>
                 <a href="https://github.com/stoatchat/for-web" target="_blank" rel="noopener noreferrer">Chat layout reference</a>
               </div>

@@ -35,7 +35,7 @@ export function ChatAccountForm() {
   return <section className="sm-card chat-identity">
     <div>
       <h2>Abstract account</h2>
-      <p>{user ? `@${user.username}${user.role && user.role !== 'user' ? ` · ${user.role}` : ''}` : 'Real database-backed account for chat, shop, cosmetics, and OpenDesk.'}</p>
+      <p>{user ? `@${user.username}${user.role && user.role !== 'user' ? ` · ${user.role}` : ''}` : 'Real database-backed account for chat, shop, and cosmetics.'}</p>
     </div>
     {mode === 'closed' ? <button type="button" className="sm-pill-btn" disabled={busy || loading}
       onClick={() => { if (user) void disconnect(); else { setError(''); setMode('login') } }}>

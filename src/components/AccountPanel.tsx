@@ -97,7 +97,7 @@ export function AccountPanel() {
           </div>
           <h3>{mode === 'register' ? 'Create an Abstract account' : 'Sign in to Abstract'}</h3>
           <p className="sm-card__desc">
-            Accounts are stored in the real SQLite database on the server — your profile, messages, coins, cosmetics, and OpenDesk machines sync across sessions.
+            Accounts are stored in the real SQLite database on the server — your profile, messages, coins, and cosmetics sync across sessions.
           </p>
           <div className="sm-auth__inputs">
             <input

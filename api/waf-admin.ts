@@ -5,7 +5,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { applyChatAdminAction, getChatAdminState } from './admin-chat.ts'
 import { getAdminLogs } from './admin-log.ts'
-import { deskStats } from './desk.ts'
 import { filterTelemetrySummary } from './filter-telemetry.ts'
 import { recentAlerts, recordAlert } from './waf-alerts.ts'
 import { clientIp, limited } from './waf-client.ts'
@@ -121,7 +120,7 @@ export async function serveAdmin(req: IncomingMessage, res: ServerResponse) {
     alerts: recentAlerts(),
     filters: filterTelemetrySummary(),
     activity: getAdminLogs(200),
-    desk: deskStats(),
+    desk: { activeSessions: 0, waitingHosts: 0, connectedPairs: 0, disabled: true },
     chatMod: getChatAdminState(),
     system: systemDiagnostics(),
   }))

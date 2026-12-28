@@ -79,7 +79,6 @@ export default defineConfig(({ mode }) => {
     'SOUNDCLOUD_',
     'DYNAMO_',
     'WAF_',
-    'OPENDESK_',
     'ABSTRACT_',
   ])
   for (const [key, value] of Object.entries(env)) process.env[key] ??= value

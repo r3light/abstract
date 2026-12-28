@@ -1,9 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleChat } from './chat.ts'
-import { handleDesk } from './desk.ts'
 import { handleFilterTelemetry } from './filter-telemetry.ts'
 import { handleMusic } from './music.ts'
-import { handleOpenDesk } from './opendesk.ts'
 import { sendRobloxCovers, sendRobloxLauncher } from './roblox.ts'
 import { handleVqd } from './vqd.ts'
 
@@ -16,18 +14,8 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       ok: true,
       engine: 'node',
       uptimeSec: Math.round(process.uptime()),
-      apis: ['health', 'telemetry/filters', 'desk', 'opendesk', 'vqd', 'chat', 'chat-api', 'music', 'roblox', 'dynamo'],
+      apis: ['health', 'telemetry/filters', 'vqd', 'chat', 'chat-api', 'music', 'roblox', 'dynamo'],
     }))
-    return true
-  }
-
-  if (pathname.startsWith('/api/desk/opendesk')) {
-    await handleOpenDesk(req, res)
-    return true
-  }
-
-  if (pathname.startsWith('/api/desk/')) {
-    await handleDesk(req, res)
     return true
   }
 

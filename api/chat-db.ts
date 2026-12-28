@@ -175,17 +175,6 @@ export function getChatDb(): DatabaseSync {
       username_color TEXT,
       name_tags_json TEXT NOT NULL DEFAULT '[]'
     );
-
-    CREATE TABLE IF NOT EXISTS opendesk_machines (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      machine_id TEXT NOT NULL,
-      host_key TEXT NOT NULL,
-      name TEXT NOT NULL,
-      platform TEXT NOT NULL DEFAULT 'unknown',
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_opendesk_user ON opendesk_machines(user_id);
   `)
 
   const now = new Date().toISOString()
