@@ -1,11 +1,24 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { resolve } from 'node:path'
 import { handleAccounts } from './accounts.ts'
 import { handleAdmin } from './admin.ts'
 import { handleChat } from './chat.ts'
 import { handleFilterTelemetry } from './filter-telemetry.ts'
 import { handleMusic } from './music.ts'
 import { receiveRobloxLog, sendRobloxCovers, sendRobloxGames, sendRobloxLauncher } from './roblox.ts'
+import { createChat, type ChatHandler } from './v2chat/chat.ts'
 import { handleVqd } from './vqd.ts'
+
+let v2Chat: ChatHandler | null = null
+function getV2Chat(): ChatHandler {
+  if (!v2Chat) {
+    v2Chat = createChat(resolve(process.cwd(), '.data/v2-chat.sqlite'), {
+      owners: (process.env.CHAT_OWNERS ?? 'abstract').split(',').map((s) => s.trim()).filter(Boolean),
+      siteName: 'abstract',
+    })
+  }
+  return v2Chat
+}
 
 export async function handleApiRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   const pathname = (req.url ?? '/').split('?')[0]
@@ -33,6 +46,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
 
   if (pathname === '/api/chat' && req.method === 'POST') {
     await handleChat(req, res)
+    return true
+  }
+
+  if (pathname.startsWith('/api/chat/')) {
+    await getV2Chat()(req, res)
     return true
   }
 

@@ -182,10 +182,19 @@ function load(): V3Settings {
 let state: V3Settings = load()
 const listeners = new Set<() => void>()
 
+let initialFavicon: string | null = null
+
+function getInitialFavicon(): string {
+  if (initialFavicon !== null) return initialFavicon
+  const link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+  initialFavicon = link?.getAttribute('href') || ''
+  return initialFavicon
+}
+
 function setFavicon(href: string) {
   let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
   if (!href) {
-    link?.remove()
+    if (link) link.removeAttribute('href')
     return
   }
   if (!link) {
@@ -194,6 +203,16 @@ function setFavicon(href: string) {
     document.head.appendChild(link)
   }
   link.href = href
+}
+
+function applyTabCloak(next: V3Settings) {
+  if (typeof document === 'undefined') return
+  const baseIcon = getInitialFavicon()
+  const shouldDisguise = !next.disguiseWhenAway || document.hidden
+  const title = next.cloakTitle.trim()
+  const icon = next.cloakIcon.trim()
+  document.title = shouldDisguise && title ? title : 'abstract'
+  setFavicon(shouldDisguise && icon ? icon : baseIcon)
 }
 
 function apply(next: V3Settings) {
@@ -215,14 +234,14 @@ function apply(next: V3Settings) {
   root.toggleAttribute('data-reduce-motion', next.reduceMotion || !next.animations || next.lowPowerMode)
   root.toggleAttribute('data-glass', next.glass && !next.lowPowerMode)
   root.toggleAttribute('data-low-power', next.lowPowerMode)
-  document.title = next.cloakTitle.trim() || 'abstract'
-  if (next.cloakIcon.trim()) setFavicon(next.cloakIcon.trim())
+  applyTabCloak(next)
 }
 
 apply(state)
 
-// Global panic key + confirm-before-leaving
+// Global panic key + confirm-before-leaving + tab disguise when away
 if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => applyTabCloak(state))
   window.addEventListener('keydown', (e) => {
     if (!state.panicKey) return
     const target = e.target as HTMLElement | null

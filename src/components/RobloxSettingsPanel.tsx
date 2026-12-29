@@ -1,8 +1,38 @@
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { Check, ExternalLink, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { validatedWebbloxUrl } from '../lib/roblox'
 import { useAuthStore } from '../store/auth'
 import { updateV3Settings, useV3Settings } from '../store/settings'
+
+function RobloxToggle({
+  title,
+  desc,
+  on,
+  onChange,
+}: {
+  title: string
+  desc: string
+  on: boolean
+  onChange: (next: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      className={`sm-card sm-card--toggle ${on ? 'sm-card--on' : ''}`}
+      onClick={() => onChange(!on)}
+    >
+      <div className="sm-card__text">
+        <span className="sm-card__title">{title}</span>
+        <span className="sm-card__desc">{desc}</span>
+      </div>
+      <span className={`sm-pill-switch ${on ? 'sm-pill-switch--on' : ''}`} aria-hidden="true">
+        <span className="sm-pill-switch__knob">{on && <Check size={10} strokeWidth={3} />}</span>
+      </span>
+    </button>
+  )
+}
 
 export function RobloxSettingsPanel() {
   const s = useV3Settings()
@@ -60,7 +90,7 @@ export function RobloxSettingsPanel() {
               onClick={() => window.location.assign(launcherUrl)}
             >
               <ExternalLink size={13} />
-              <span>Open AbstractBlox</span>
+              <span>Open</span>
             </button>
           )}
         </div>
@@ -83,7 +113,7 @@ export function RobloxSettingsPanel() {
             <button
               key={id}
               type="button"
-              className={launchMode === id ? 'sm-seg--active' : ''}
+              className={`sm-seg__btn${launchMode === id ? ' sm-seg__btn--on' : ''}`}
               onClick={() => updateV3Settings({ robloxLaunchMode: id })}
             >
               {label}
@@ -92,29 +122,19 @@ export function RobloxSettingsPanel() {
         </div>
       </div>
 
-      <button
-        type="button"
-        className={`sm-card sm-card--toggle ${s.lowPowerMode ? 'sm-card--on' : ''}`}
-        onClick={() => updateV3Settings({ lowPowerMode: !s.lowPowerMode })}
-      >
-        <div className="sm-card__text">
-          <span className="sm-card__title">Chromebook Optimization</span>
-          <span className="sm-card__desc">Passes ?low=1 to AbstractBlox and disables heavy blur</span>
-        </div>
-        <span className={`sm-switch ${s.lowPowerMode ? 'sm-switch--on' : ''}`} aria-hidden="true"><i /></span>
-      </button>
+      <RobloxToggle
+        title="Chromebook Optimization"
+        desc="Passes ?low=1 to AbstractBlox and disables heavy blur"
+        on={s.lowPowerMode}
+        onChange={(lowPowerMode) => updateV3Settings({ lowPowerMode })}
+      />
 
-      <button
-        type="button"
-        className={`sm-card sm-card--toggle ${s.statsForNerds ? 'sm-card--on' : ''}`}
-        onClick={() => updateV3Settings({ statsForNerds: !s.statsForNerds })}
-      >
-        <div className="sm-card__text">
-          <span className="sm-card__title">Stats for nerds</span>
-          <span className="sm-card__desc">Show live FPS, frame time, memory &amp; network overlay</span>
-        </div>
-        <span className={`sm-switch ${s.statsForNerds ? 'sm-switch--on' : ''}`} aria-hidden="true"><i /></span>
-      </button>
+      <RobloxToggle
+        title="Stats for nerds"
+        desc="Show live FPS, frame time, memory & network overlay"
+        on={Boolean(s.statsForNerds)}
+        onChange={(statsForNerds) => updateV3Settings({ statsForNerds })}
+      />
 
       <div className="sm-card sm-card--span2 sm-card--row">
         <div className="sm-card__text">
@@ -130,6 +150,7 @@ export function RobloxSettingsPanel() {
           href="https://www.roblox.com/login"
           target="_blank"
           rel="noopener noreferrer"
+          style={{ textDecoration: 'none' }}
         >
           <ExternalLink size={13} />
           <span>Roblox Sign In</span>

@@ -12,7 +12,7 @@ import { browserActions } from './store/browser'
 import { ACCENTS, useV3Settings } from './store/settings'
 
 const LAST_PAGE_KEY = 'abstract:last-page'
-const VALID_PAGES = new Set<NavId>(['home', 'browser', 'games', 'roblox', 'music', 'ai', 'admin'])
+const VALID_PAGES = new Set<NavId>(['home', 'browser', 'games', 'music', 'chat', 'ai', 'admin'])
 
 function loadLastPage(): NavId {
   try {
@@ -24,8 +24,8 @@ function loadLastPage(): NavId {
 
 const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })))
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
-const RobloxView = lazy(() => import('./components/RobloxView').then((m) => ({ default: m.RobloxView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
+const ChatView = lazy(() => import('./components/v2chat/ChatView').then((m) => ({ default: m.ChatView })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
 const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
@@ -129,8 +129,8 @@ export default function App() {
           )}
           {active === 'home' && <HomePage onBrowse={openInBrowser} />}
           {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
-          {active === 'roblox' && <RobloxView topBarHidden={topBarHidden} onOpenBrowser={openInBrowser} />}
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
+          {active === 'chat' && <ChatView onOpenProfile={() => setModalTab('account')} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
           {active === 'admin' && isAdminAccount(auth.account) && <AdminView topBarHidden={topBarHidden} />}
         </Suspense>

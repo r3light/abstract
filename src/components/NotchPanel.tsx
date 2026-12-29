@@ -1,4 +1,4 @@
-import { ChevronUp, Gamepad2, Globe, ListMusic, Music2, Pause, Play, SkipBack, SkipForward, Sparkles } from 'lucide-react'
+import { ChevronUp, Gamepad2, Globe, ListMusic, MessageCircle, Music2, Pause, Play, SkipBack, SkipForward, Sparkles } from 'lucide-react'
 import { type MouseEvent } from 'react'
 import { artUrl, formatTime, getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { NotchLyrics } from './NotchLyrics'
@@ -10,7 +10,7 @@ const SHORTCUTS: { id: NavId; label: string }[] = [
   { id: 'games', label: 'Games' },
   { id: 'browser', label: 'Web' },
   { id: 'music', label: 'Music' },
-  { id: 'roblox', label: 'Roblox' },
+  { id: 'chat', label: 'Chat' },
 ]
 
 function ShortcutIcon({ id }: { id: NavId }) {
@@ -23,12 +23,8 @@ function ShortcutIcon({ id }: { id: NavId }) {
       return <Globe size={19} strokeWidth={1.75} />
     case 'music':
       return <Music2 size={19} strokeWidth={1.75} />
-    case 'roblox':
-      return (
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M5.5 2.5L21.5 6.8L18.5 21.5L2.5 17.2L5.5 2.5ZM10.4 9.7L9.3 13.9L13.5 15L14.6 10.8L10.4 9.7Z" />
-        </svg>
-      )
+    case 'chat':
+      return <MessageCircle size={19} strokeWidth={1.75} />
     default:
       return null
   }
