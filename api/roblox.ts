@@ -257,17 +257,49 @@ async function fetchSearchCatalog(query: string): Promise<RobloxCatalogPayload> 
   return payload
 }
 
-export function sendRobloxLauncher(res: ServerResponse, req?: IncomingMessage) {
+let probedLauncher: { ok: boolean; expires: number } | null = null
+
+async function isLocalWebbloxUp(): Promise<boolean> {
+  if (probedLauncher && probedLauncher.expires > Date.now()) return probedLauncher.ok
+  const port = process.env.WEBBLOX_PORT ?? '8080'
+  let ok = false
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/abstractblox/`, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(1200),
+    })
+    ok = res.ok
+  } catch {
+    ok = false
+  }
+  probedLauncher = { ok, expires: Date.now() + 15_000 }
+  return ok
+}
+
+function sameOriginLauncherUrl(req?: IncomingMessage): string | null {
+  const reqHost = req?.headers.host
+  if (!reqHost) return null
+  const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(reqHost)
+  const proto = req?.headers['x-forwarded-proto'] === 'https' || reqHost.endsWith('.trycloudflare.com')
+    ? 'https'
+    : (localHost ? 'http' : 'https')
+  return `${proto}://${reqHost}/abstractblox/`
+}
+
+export async function sendRobloxLauncher(res: ServerResponse, req?: IncomingMessage) {
   const configured = validatedWebbloxUrl(process.env.WEBBLOX_URL)
   if (!configured) {
+    if (await isLocalWebbloxUp()) {
+      sendJson(res, { launcherUrl: sameOriginLauncherUrl(req) })
+      return
+    }
     sendJson(res, { launcherUrl: null })
     return
   }
   const reqHost = req?.headers.host
   const localConfigured = ['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname)
   if (reqHost && localConfigured && !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(reqHost)) {
-    const proto = req?.headers['x-forwarded-proto'] === 'https' || reqHost.endsWith('.trycloudflare.com') ? 'https' : 'http'
-    sendJson(res, { launcherUrl: `${proto}://${reqHost}/abstractblox/` })
+    sendJson(res, { launcherUrl: sameOriginLauncherUrl(req) })
     return
   }
   sendJson(res, { launcherUrl: configured.href })

@@ -1,0 +1,338 @@
+.notch-island {
+  --notch-bg: color-mix(in srgb, var(--modal-bg) 96%, #000);
+  --notch-ear: 1.35rem;
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  translate: -50%;
+  z-index: 45;
+  width: 224px;
+  height: 36px;
+  border-radius: 0 0 18px 18px;
+  background: var(--notch-bg);
+  overflow: visible;
+  transition:
+    width 400ms cubic-bezier(0.32, 1.28, 0.54, 1),
+    height 400ms cubic-bezier(0.32, 1.28, 0.54, 1),
+    border-radius 400ms cubic-bezier(0.32, 1.28, 0.54, 1);
+}
+
+/* Concave shoulder curves from x8rr/dynamic-notch */
+.notch-island::before,
+.notch-island::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: var(--notch-ear);
+  height: var(--notch-ear);
+  pointer-events: none;
+}
+
+.notch-island::before {
+  left: calc(var(--notch-ear) * -1);
+  background: radial-gradient(circle at bottom left, transparent var(--notch-ear), var(--notch-bg) var(--notch-ear));
+}
+
+.notch-island::after {
+  right: calc(var(--notch-ear) * -1);
+  background: radial-gradient(circle at bottom right, transparent var(--notch-ear), var(--notch-bg) var(--notch-ear));
+}
+
+.notch-island--music {
+  width: auto;
+  min-width: 220px;
+  max-width: min(440px, calc(100vw - 260px));
+}
+
+.notch-island--open {
+  width: min(392px, calc(100vw - 2 * var(--app-edge) - 2.7rem));
+  max-width: none;
+  height: auto;
+  border-radius: 0 0 32px 32px;
+}
+
+.notch-island__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 160ms var(--ease);
+}
+
+.notch-island__trigger:hover {
+  color: var(--accent, #fff);
+}
+
+.notch-island__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 18px 18px;
+  border-radius: inherit;
+  overflow: hidden;
+  color: var(--text);
+  animation: notch-body-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes notch-body-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+.notch-island__media {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.notch-island__art {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+}
+
+.notch-island__art--empty {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-muted);
+}
+
+.notch-island__track {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.notch-island__track strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.notch-island__track span {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notch-island__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  padding-top: 6px;
+  flex: none;
+}
+
+.notch-island__dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+.notch-island__dots--live i {
+  background: var(--accent, #80d8c8);
+  animation: notch-eq 950ms ease-in-out infinite;
+}
+
+.notch-island__dots--live i:nth-child(2) { animation-delay: 140ms; }
+.notch-island__dots--live i:nth-child(3) { animation-delay: 280ms; }
+.notch-island__dots--live i:nth-child(4) { animation-delay: 420ms; }
+
+@keyframes notch-eq {
+  0%, 100% { height: 4px; opacity: 0.55; }
+  50% { height: 11px; opacity: 1; }
+}
+
+.notch-island__progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notch-island__bar {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.notch-island__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, #80d8c8);
+  transition: width 160ms linear;
+}
+
+.notch-island__times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.notch-island__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 2px;
+}
+
+.notch-island__transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.notch-island__ctrl {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  cursor: pointer;
+  transition: background 140ms var(--ease), color 140ms var(--ease), opacity 140ms var(--ease);
+}
+
+.notch-island__ctrl:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notch-island__ctrl:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.notch-island__play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent, #80d8c8);
+  color: #0b1615;
+  cursor: pointer;
+  transition: transform 140ms var(--ease), filter 140ms var(--ease);
+}
+
+.notch-island__play:hover {
+  filter: brightness(1.06);
+  transform: scale(1.04);
+}
+
+.notch-island__play:active {
+  transform: scale(0.96);
+}
+
+.notch-island__play-icon {
+  translate: 1px 0;
+}
+
+.notch-island__shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.notch-island__shortcuts-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.notch-island__shortcut-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.notch-island__shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notch-island__shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+  transition: background 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.notch-island__shortcut:hover .notch-island__shortcut-icon {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.notch-island__shortcut-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.notch-island__shortcut:hover .notch-island__shortcut-label {
+  color: var(--text);
+}
+
+@media (max-width: 420px) {
+  .notch-island__shortcut-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+  }
+}

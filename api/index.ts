@@ -52,7 +52,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
   }
 
   if (req.method === 'GET' && pathname === '/api/roblox') {
-    sendRobloxLauncher(res, req)
+    await sendRobloxLauncher(res, req)
     return true
   }
 

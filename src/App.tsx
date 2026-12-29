@@ -6,8 +6,20 @@ import { Sidebar, type NavId } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { TosGate } from './components/TosGate'
 import { getForcedRole, isTeacherRole, type RoleAssessment } from './lib/role-categorizer'
+import { isAdminAccount, useAuthStore } from './store/auth'
 import { browserActions } from './store/browser'
 import { ACCENTS, useV3Settings } from './store/settings'
+
+const LAST_PAGE_KEY = 'abstract:last-page'
+const VALID_PAGES = new Set<NavId>(['home', 'browser', 'games', 'roblox', 'music', 'ai', 'admin'])
+
+function loadLastPage(): NavId {
+  try {
+    const saved = localStorage.getItem(LAST_PAGE_KEY) as NavId | null
+    if (saved && VALID_PAGES.has(saved)) return saved
+  } catch { /* ignore storage errors */ }
+  return 'home'
+}
 
 const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })))
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
@@ -20,14 +32,27 @@ const EduTutoringPage = lazy(() => import('./components/EduTutoringPage').then((
 
 export default function App() {
   const settings = useV3Settings()
+  const auth = useAuthStore()
   const [teacherMode, setTeacherMode] = useState(() => {
     const forced = getForcedRole()
     return forced ? isTeacherRole(forced) : false
   })
-  const [active, setActive] = useState<NavId>('home')
+  const [active, setActive] = useState<NavId>(loadLastPage)
   const [modalTab, setModalTab] = useState<SettingsTab | null>(null)
   const [topBarHidden, setTopBarHidden] = useState(false)
   const [musicQuery, setMusicQuery] = useState('')
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST_PAGE_KEY, active)
+    } catch { /* ignore storage errors */ }
+  }, [active])
+
+  useEffect(() => {
+    if (active === 'admin' && auth.loaded && !isAdminAccount(auth.account)) {
+      setActive('home')
+    }
+  }, [active, auth.loaded, auth.account])
 
   useEffect(() => {
     const onRole = (ev: Event) => {
@@ -89,6 +114,8 @@ export default function App() {
         hidden={topBarHidden}
         onToggleHidden={() => setTopBarHidden((v) => !v)}
         onOpenModal={setModalTab}
+        onNavigate={selectPage}
+        onOpenBrowser={openInBrowser}
         browserMode={browserVisible}
         musicSearch={musicVisible ? { value: musicQuery, onChange: setMusicQuery } : undefined}
       />
@@ -104,7 +131,7 @@ export default function App() {
           {active === 'roblox' && <RobloxView topBarHidden={topBarHidden} onOpenBrowser={openInBrowser} />}
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
-          {active === 'admin' && <AdminView topBarHidden={topBarHidden} />}
+          {active === 'admin' && isAdminAccount(auth.account) && <AdminView topBarHidden={topBarHidden} />}
           {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
         </Suspense>
       </main>

@@ -2,9 +2,32 @@ import { useSyncExternalStore } from 'react'
 import type { SearchEngine } from './settings'
 
 export type BrowserTab = { id: number; title: string; url: string; shown?: string; nav?: number }
+export type RecentSite = { url: string; title: string; visitedAt: number }
 export type FrameHandle = { back: () => unknown; forward: () => unknown; reload: () => unknown }
 
-type State = { tabs: BrowserTab[]; activeId: number }
+type State = { tabs: BrowserTab[]; activeId: number; recentSites: RecentSite[] }
+
+const RECENT_SITES_KEY = 'abstract:recent-sites'
+
+function readRecentSites(): RecentSite[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_SITES_KEY) ?? '[]')
+    return Array.isArray(parsed) ? parsed.slice(0, 8) : []
+  } catch { return [] }
+}
+
+function saveRecentSites(sites: RecentSite[]) {
+  try { localStorage.setItem(RECENT_SITES_KEY, JSON.stringify(sites.slice(0, 8))) } catch {}
+}
+
+function recordSite(list: RecentSite[], url: string, title: string): RecentSite[] {
+  const cleanUrl = url.trim()
+  if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) return list
+  const next: RecentSite = { url: cleanUrl, title: title.trim() || cleanUrl, visitedAt: Date.now() }
+  const deduped = [next, ...list.filter((item) => item.url !== cleanUrl)].slice(0, 8)
+  saveRecentSites(deduped)
+  return deduped
+}
 
 const SEARCH_URLS: Record<SearchEngine, string> = {
   google: 'https://www.google.com/search?q=',
@@ -14,7 +37,7 @@ const SEARCH_URLS: Record<SearchEngine, string> = {
 }
 
 let nextId = 2
-let state: State = { tabs: [{ id: 1, title: 'New Tab', url: '' }], activeId: 1 }
+let state: State = { tabs: [{ id: 1, title: 'New Tab', url: '' }], activeId: 1, recentSites: readRecentSites() }
 let frame: HTMLIFrameElement | null = null
 const handles = new Map<number, FrameHandle>()
 const listeners = new Set<() => void>()
@@ -41,7 +64,10 @@ export const browserActions = {
     try {
       title = new URL(url).hostname.replace(/^www\./, '')
     } catch {}
-    set({ tabs: state.tabs.map((t) => (t.id === state.activeId ? { ...t, url, title, shown: url, nav: (t.nav ?? 0) + 1 } : t)) })
+    set({
+      tabs: state.tabs.map((t) => (t.id === state.activeId ? { ...t, url, title, shown: url, nav: (t.nav ?? 0) + 1 } : t)),
+      recentSites: recordSite(state.recentSites, url, title),
+    })
   },
   open(raw: string, engine: SearchEngine) {
     if (!raw.trim()) return
@@ -53,11 +79,14 @@ export const browserActions = {
     else handles.delete(id)
   },
   setMeta(id: number, meta: { title?: string; shown?: string }) {
-    set({
-      tabs: state.tabs.map((t) =>
-        t.id === id ? { ...t, title: meta.title || t.title, shown: meta.shown ?? t.shown } : t,
-      ),
-    })
+    const nextTabs = state.tabs.map((t) =>
+      t.id === id ? { ...t, title: meta.title || t.title, shown: meta.shown ?? t.shown } : t,
+    )
+    const tab = nextTabs.find((t) => t.id === id)
+    const recentSites = tab && tab.url && meta.title
+      ? recordSite(state.recentSites, meta.shown || tab.url, meta.title)
+      : state.recentSites
+    set({ tabs: nextTabs, recentSites })
   },
   addTab() {
     const id = nextId++

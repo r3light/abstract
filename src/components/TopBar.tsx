@@ -1,11 +1,13 @@
 import { ChevronDown, ChevronUp, Download, Maximize2, Pause, Play, RotateCw, Settings, SkipBack, SkipForward, User, X } from 'lucide-react'
-import { useEffect, useState, type ComponentProps } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { activityActions, useActivityStore } from '../store/activity'
 import { useAuthStore } from '../store/auth'
 import { getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
 import { MusicSearch } from './MusicSearch'
+import { NotchPanel } from './NotchPanel'
+import type { NavId } from './Sidebar'
 import type { SettingsTab } from './SettingsPage'
 import './TopBar.css'
 
@@ -18,10 +20,12 @@ function greetingOf(hour: number) {
   return 'good evening'
 }
 
-export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = false, musicSearch }: {
+export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpenBrowser, browserMode = false, musicSearch }: {
   hidden: boolean
   onToggleHidden: () => void
   onOpenModal: (tab: SettingsTab) => void
+  onNavigate: (page: NavId) => void
+  onOpenBrowser: (url: string) => void
   browserMode?: boolean
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
@@ -32,9 +36,33 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   const currentTrack = getCurrentTrack(music)
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
+  const [notchOpen, setNotchOpen] = useState(false)
+  const notchRef = useRef<HTMLDivElement>(null)
   const gameMode = Boolean(activeGame) && !browserMode && !musicSearch
   const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch && !gameMode
   const mode = hidden || browserMode || musicSearch || gameMode || musicMode ? 'hidden' : settings.widgetMode
+
+  useEffect(() => {
+    if (hidden || browserMode || musicSearch || gameMode) setNotchOpen(false)
+  }, [hidden, browserMode, musicSearch, gameMode])
+
+  useEffect(() => {
+    if (!notchOpen) return
+    const onPointerDown = (ev: MouseEvent) => {
+      if (notchRef.current && !notchRef.current.contains(ev.target as Node)) {
+        setNotchOpen(false)
+      }
+    }
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setNotchOpen(false)
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [notchOpen])
 
   useEffect(() => {
     if (mode === 'hidden' || mode === 'status') return
@@ -122,48 +150,82 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
           </button>
         </div>
       ) : musicMode && currentTrack ? (
-        <div className="topbar__clock topbar__clock--music" role="region" aria-label={`${currentTrack.title} player`}>
-          {currentTrack.artwork && <img src={currentTrack.artwork} alt="" className="topbar__game-art" />}
-          <span className="topbar__game-title" title={`${currentTrack.title} — ${currentTrack.artist}`}>
-            {currentTrack.title}
-          </span>
-          <span className="topbar__game-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="topbar__game-btn"
-            onClick={() => musicActions.prev()}
-            aria-label="Previous track"
-            title="Previous"
-          >
-            <SkipBack size={13} />
-          </button>
-          <button
-            type="button"
-            className="topbar__game-btn topbar__music-play"
-            onClick={() => musicActions.toggle()}
-            aria-label={music.playing ? 'Pause' : 'Play'}
-            title={music.playing ? 'Pause' : 'Play'}
-          >
-            {music.playing ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
-          </button>
-          <button
-            type="button"
-            className="topbar__game-btn"
-            onClick={() => musicActions.next()}
-            aria-label="Next track"
-            title="Next"
-          >
-            <SkipForward size={13} />
-          </button>
-          <span className="topbar__music-progress" aria-hidden="true">
-            <i style={{ width: `${music.duration > 0 ? Math.min(100, (music.currentTime / music.duration) * 100) : 0}%` }} />
-          </span>
+        <div
+          ref={notchRef}
+          className={`notch-island notch-island--music${notchOpen ? ' notch-island--open' : ''}`}
+          role={notchOpen ? 'dialog' : 'region'}
+          aria-label={`${currentTrack.title} player`}
+        >
+          {notchOpen ? (
+            <NotchPanel onClose={() => setNotchOpen(false)} onNavigate={onNavigate} />
+          ) : (
+            <div className="topbar__clock--music-inner">
+              {currentTrack.artwork && <img src={currentTrack.artwork} alt="" className="topbar__game-art" />}
+              <button
+                type="button"
+                className="topbar__music-title-btn"
+                onClick={() => setNotchOpen(true)}
+                title="Expand player"
+              >
+                {currentTrack.title}
+              </button>
+              <span className="topbar__game-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => musicActions.prev()}
+                aria-label="Previous track"
+                title="Previous"
+              >
+                <SkipBack size={13} />
+              </button>
+              <button
+                type="button"
+                className="topbar__game-btn topbar__music-play"
+                onClick={() => musicActions.toggle()}
+                aria-label={music.playing ? 'Pause' : 'Play'}
+                title={music.playing ? 'Pause' : 'Play'}
+              >
+                {music.playing ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+              </button>
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => musicActions.next()}
+                aria-label="Next track"
+                title="Next"
+              >
+                <SkipForward size={13} />
+              </button>
+              <span className="topbar__music-progress" aria-hidden="true">
+                <i style={{ width: `${music.duration > 0 ? Math.min(100, (music.currentTime / music.duration) * 100) : 0}%` }} />
+              </span>
+            </div>
+          )}
         </div>
       ) : mode !== 'hidden' && (
-        <button type="button" className="topbar__clock topbar__clock-inner" onClick={() => onOpenModal('general')} title="Customize widget in Settings">
-          <span className={`topbar__time${mode === 'quotes' ? ' topbar__quote' : ''}`} key={mode === 'quotes' ? quoteIndex : mode}>{label}</span>
-          {detail && <span className="topbar__date">{detail}</span>}
-        </button>
+        <div
+          ref={notchRef}
+          className={`notch-island${notchOpen ? ' notch-island--open' : ''}`}
+          role={notchOpen ? 'dialog' : undefined}
+          aria-label={notchOpen ? 'Player and shortcuts' : undefined}
+        >
+          {notchOpen ? (
+            <NotchPanel onClose={() => setNotchOpen(false)} onNavigate={onNavigate} />
+          ) : (
+            <button
+              type="button"
+              className="notch-island__trigger"
+              onClick={() => setNotchOpen(true)}
+              aria-expanded={false}
+              aria-haspopup="dialog"
+              title="Open island"
+            >
+              <span className={`topbar__time${mode === 'quotes' ? ' topbar__quote' : ''}`} key={mode === 'quotes' ? quoteIndex : mode}>{label}</span>
+              {detail && <span className="topbar__date">{detail}</span>}
+            </button>
+          )}
+        </div>
       )}
       <div className={`topbar__actions${browserMode ? ' topbar__actions--browser' : ''}`}>
         <button type="button" className="topbar__icon topbar__hide" onClick={onToggleHidden} aria-label="Hide top bar" title="Hide top bar">
