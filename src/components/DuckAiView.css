@@ -157,13 +157,17 @@
   gap: 10px;
   padding: 14px 16px 12px;
   border-radius: 22px;
-  background: var(--surface);
-  transition: background 0.2s var(--ease);
+  border: 1px solid var(--outline-variant);
+  background: color-mix(in srgb, var(--modal-bg) 86%, transparent);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+  transition: background 180ms var(--ease), border-color 180ms var(--ease);
 }
 
-[data-glass] .ai-composer {
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+.ai-composer:focus-within {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--modal-bg) 92%, transparent);
 }
 
 .ai-composer textarea {
@@ -182,7 +186,7 @@
 }
 
 .ai-composer textarea::placeholder {
-  color: var(--text-muted);
+  color: color-mix(in srgb, var(--text-muted) 90%, var(--text));
 }
 
 .ai-composer__bar {
@@ -459,4 +463,16 @@
 .ai-bottom-dock__inner {
   width: min(720px, 100%);
   margin: 0 auto;
+}
+
+.ai-welcome h1 {
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.72);
+}
+
+.ai-suggest,
+.ai-chip {
+  background: color-mix(in srgb, var(--modal-bg) 82%, transparent) !important;
+  border: 1px solid var(--outline-variant) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }

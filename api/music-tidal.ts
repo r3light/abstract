@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-export type MusicSource = 'tidal' | 'monochrome' | 'soundcloud' | 'deezer'
+export type MusicSource = 'tidal' | 'monochrome' | 'soundcloud' | 'deezer' | 'jiosaavn'
 
 export interface ClientTrack {
   id: string

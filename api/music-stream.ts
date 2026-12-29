@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { createReadStream, promises as fsp } from 'node:fs'
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream/promises'
+import { resolveJioSaavnStream } from './music-jiosaavn.ts'
 import { resolveSoundcloudAudio } from './music-soundcloud.ts'
 import { resolveTidalMatch, tidalStreamTrack, type MusicSource } from './music-tidal.ts'
 import { resolveCherriYtdlpAudio } from './music-ytdlp.ts'
@@ -25,8 +26,22 @@ interface ResolveParams {
   quality?: string
 }
 
-const STREAM_CACHE_TTL_MS = 10 * 60_000
+const STREAM_CACHE_TTL_MS = 3 * 60_000
 const PROBE_TIMEOUT_MS = 4500
+const AUDIO_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+function upstreamHeaders(url: string, range: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Range: range,
+    'User-Agent': AUDIO_UA,
+  }
+  if (url.includes('saavncdn.com') || url.includes('jiosaavn.com')) {
+    headers.Referer = 'https://www.jiosaavn.com/'
+    headers.Origin = 'https://www.jiosaavn.com'
+  }
+  return headers
+}
 const CHUNK_BYTES = 512 * 1024
 const CHUNK_TIMEOUT_MS = 15_000
 const DRAIN_TIMEOUT_MS = 30_000
@@ -39,7 +54,7 @@ let tidalStreamBlockedUntil = 0
 
 async function assertPlayable(url: string): Promise<void> {
   const res = await fetch(url, {
-    headers: { Range: 'bytes=0-1' },
+    headers: upstreamHeaders(url, 'bytes=0-1'),
     signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
   })
   await res.body?.cancel().catch(() => {})
@@ -83,7 +98,21 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
 }
 
 async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
-  // Tier 1: Tidal HiFi / configured stream mirrors (when healthy or self-hosted via TIDAL_STREAM_BASES)
+  // Tier 1: JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN
+  try {
+    const saavn = await resolveJioSaavnStream({
+      id: p.source === 'jiosaavn' ? p.id : undefined,
+      title: p.title,
+      artist: p.artist,
+      duration: p.duration,
+    })
+    if (saavn) {
+      await assertPlayable(saavn.url)
+      return saavn
+    }
+  } catch {}
+
+  // Tier 2: Tidal HiFi / configured stream mirrors (when healthy or self-hosted via TIDAL_STREAM_BASES)
   const tidal = await tryTidalStream(p)
   if (tidal) return { ...tidal, isPreview: false }
 
@@ -265,7 +294,7 @@ async function fetchChunk(url: string, range: string, outerSignal: AbortSignal):
   if (outerSignal.aborted) ctrl.abort()
   const timer = setTimeout(() => ctrl.abort(), CHUNK_TIMEOUT_MS)
   try {
-    return await fetch(url, { headers: { Range: range }, signal: ctrl.signal })
+    return await fetch(url, { headers: upstreamHeaders(url, range), signal: ctrl.signal })
   } finally {
     clearTimeout(timer)
     outerSignal.removeEventListener('abort', onAbort)

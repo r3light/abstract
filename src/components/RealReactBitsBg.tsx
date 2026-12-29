@@ -160,6 +160,18 @@ export function RealReactBitsBg({
           }}
         />
       )}
+      {!compact && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: lightMode
+              ? 'rgba(255, 255, 255, 0.35)'
+              : 'radial-gradient(ellipse 90% 85% at 50% 48%, rgba(8, 8, 12, 0.32), rgba(5, 5, 8, 0.56))',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
     </div>
   )
 }

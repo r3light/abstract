@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { deezerSearch } from './deezer.ts'
+import { jiosaavnSearch } from './music-jiosaavn.ts'
 import { musicLibraryStatus, serveLibraryTrack } from './music-library.ts'
 import { soundcloudSearch } from './music-soundcloud.ts'
 import { evictMusicStream, proxyUpstreamRanged, resolveMusicStream, serveLocalAudioFile } from './music-stream.ts'
@@ -163,7 +164,7 @@ function pipeArtwork(url: URL, req: IncomingMessage, res: ServerResponse, redire
 
 function parseSourceParam(raw: string | null): MusicSource | undefined {
   const s = raw?.toLowerCase()
-  if (s === 'tidal' || s === 'monochrome' || s === 'soundcloud' || s === 'deezer') return s
+  if (s === 'tidal' || s === 'monochrome' || s === 'soundcloud' || s === 'deezer' || s === 'jiosaavn') return s
   return undefined
 }
 
@@ -217,11 +218,24 @@ async function proxyToX8Music(req: IncomingMessage, res: ServerResponse, fullUrl
 export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
   const { pathname, searchParams, search } = new URL(req.url ?? '/', 'http://localhost')
 
-  // Forward playback, search, browse, artwork, album & artist routes straight to x8rr/music when running
+  // Route search & playback through JioSaavn first (direct 320kbps MP4/AAC, no yt-dlp needed)
+  if (pathname === '/api/music/search') {
+    const q = (searchParams.get('q') ?? '').trim()
+    const limit = Math.min(30, Math.max(1, Number(searchParams.get('limit')) || 15))
+    if (!q) return sendJson(res, 200, { items: [] })
+    try {
+      const items = await jiosaavnSearch(q, limit)
+      if (items.length > 0) return sendJson(res, 200, { items, source: 'jiosaavn' })
+    } catch {}
+  }
+
+  // Forward remaining album & artist routes to x8rr/music only if JioSaavn didn't handle it
   if (
     pathname !== '/api/music/lyrics' &&
     pathname !== '/api/music/library' &&
     pathname !== '/api/music/stream-info' &&
+    pathname !== '/api/music/stream' &&
+    pathname !== '/api/music/search' &&
     pathname !== '/api/music/browse' &&
     (await proxyToX8Music(req, res, `${pathname}${search}`))
   ) {
@@ -231,11 +245,6 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
   if (pathname === '/api/music/stream-info') {
     const id = (searchParams.get('id') ?? '').trim()
     if (!id) return sendJson(res, 400, { error: 'Missing track ID' })
-    if (Date.now() >= x8DownUntil) {
-      const ok = await fetch(`${X8_MUSIC_BASE}/api/music/source`, { signal: AbortSignal.timeout(1500) })
-        .then((r) => r.ok, () => false)
-      if (ok) return sendJson(res, 200, { source: 'x8rr-music', isPreview: false })
-    }
     try {
       const resolved = await resolveMusicStream({
         id,
