@@ -12,6 +12,10 @@ function trustedPeer(req: IncomingMessage) {
 
 export function clientIp(req: IncomingMessage) {
   if (trustedPeer(req)) {
+    const real = typeof req.headers['x-real-ip'] === 'string' && normalizeIp(req.headers['x-real-ip'])
+    if (real && isIP(real)) return real
+    const cf = typeof req.headers['cf-connecting-ip'] === 'string' && normalizeIp(req.headers['cf-connecting-ip'])
+    if (cf && isIP(cf)) return cf
     const header = req.headers['x-forwarded-for']
     const last = typeof header === 'string' && normalizeIp(header.split(',').at(-1))
     if (last && isIP(last)) return last

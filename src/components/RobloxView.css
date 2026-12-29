@@ -69,6 +69,14 @@
   color: var(--text-muted);
 }
 
+.rbx__search input::-webkit-search-decoration,
+.rbx__search input::-webkit-search-cancel-button,
+.rbx__search input::-webkit-search-results-button,
+.rbx__search input::-webkit-search-results-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
 .rbx__clear {
   display: grid;
   place-items: center;

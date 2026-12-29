@@ -10,6 +10,22 @@ const SECRET_PATH = path.join(DATA_DIR, 'accounts.secret')
 const SESSION_COOKIE = 'abs_acct'
 const SESSION_TTL_MS = 30 * 24 * 3600_000
 
+export type AccountRole = 'owner' | 'admin' | 'mod' | 'member'
+export const STAFF_ROLES: readonly AccountRole[] = ['owner', 'admin']
+
+export function isAdminUser(account: { username: string; role: AccountRole } | null | undefined): boolean {
+  return Boolean(account && (account.username.toLowerCase() === 'abstract' || account.role === 'owner' || account.role === 'admin'))
+}
+
+export interface AccountRow {
+  id: string
+  username: string
+  displayName: string
+  role: AccountRole
+  banned: boolean
+  createdAt: number
+}
+
 let db: DatabaseSync | null = null
 let hashSecret: Buffer | null = null
 
@@ -31,7 +47,7 @@ function getSecret(): Buffer {
   return hashSecret
 }
 
-function getDb(): DatabaseSync {
+export function getAccountsDb(): DatabaseSync {
   if (db) return db
   mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 })
   db = new DatabaseSync(DB_PATH)
@@ -41,6 +57,8 @@ function getDb(): DatabaseSync {
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
       display_name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      banned INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS sessions (
@@ -69,9 +87,49 @@ function getDb(): DatabaseSync {
       UNIQUE(account_id, place_id),
       FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS admin_audit (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS mod_actions (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      expires_at INTEGER,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS ip_bans (
+      ip TEXT PRIMARY KEY,
+      reason TEXT NOT NULL DEFAULT '',
+      actor_name TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS site_notices (
+      id TEXT PRIMARY KEY,
+      message TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `)
+  // Safely migrate pre-existing accounts tables that lacked role/banned columns.
+  const cols = db.prepare('PRAGMA table_info(accounts)').all() as Array<{ name: string }>
+  const names = new Set(cols.map((c) => c.name))
+  if (!names.has('role')) db.exec("ALTER TABLE accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
+  if (!names.has('banned')) db.exec('ALTER TABLE accounts ADD COLUMN banned INTEGER NOT NULL DEFAULT 0')
+  if (!names.has('ban_reason')) db.exec("ALTER TABLE accounts ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''")
+  if (!names.has('ban_expires_at')) db.exec('ALTER TABLE accounts ADD COLUMN ban_expires_at INTEGER')
   return db
 }
+
+const getDb = getAccountsDb
 
 function sendJson(res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>) {
   res.writeHead(status, {
@@ -131,24 +189,25 @@ function sessionCookieHeader(token: string, maxAgeSec: number): string {
   return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax`
 }
 
-function getSignedInAccount(req: IncomingMessage): { id: string; username: string; displayName: string; createdAt: number } | null {
+export function getSignedInAccount(req: IncomingMessage): AccountRow | null {
   const token = parseSessionToken(req)
   if (!token) return null
   const conn = getDb()
   const row = conn.prepare(`
-    SELECT a.id, a.username, a.display_name, a.created_at, s.expires_at
+    SELECT a.id, a.username, a.display_name, a.role, a.banned, a.created_at, s.expires_at
     FROM sessions s JOIN accounts a ON a.id = s.account_id
     WHERE s.token_hash = ?
-  `).get(sha256(token)) as { id: string; username: string; display_name: string; created_at: number; expires_at: number } | undefined
+  `).get(sha256(token)) as { id: string; username: string; display_name: string; role: string; banned: number; created_at: number; expires_at: number } | undefined
   if (!row) return null
-  if (row.expires_at < Date.now()) {
+  if (row.expires_at < Date.now() || row.banned) {
     conn.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token))
     return null
   }
-  return { id: row.id, username: row.username, displayName: row.display_name, createdAt: row.created_at }
+  const role = (['owner', 'admin', 'mod', 'member'].includes(row.role) ? row.role : 'member') as AccountRole
+  return { id: row.id, username: row.username, displayName: row.display_name, role, banned: Boolean(row.banned), createdAt: row.created_at }
 }
 
-function serializeAccount(account: { id: string; username: string; displayName: string; createdAt: number }) {
+function serializeAccount(account: AccountRow) {
   const conn = getDb()
   const links = conn.prepare(`
     SELECT id, account_hash, label_hint, linked_at
@@ -214,8 +273,11 @@ export async function handleAccounts(req: IncomingMessage, res: ServerResponse):
       }
       const id = randomBytes(12).toString('hex')
       const now = Date.now()
-      conn.prepare('INSERT INTO accounts (id, username, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').run(
-        id, username, displayName.slice(0, 32), hashPassword(password), now,
+      const total = (conn.prepare('SELECT COUNT(*) as c FROM accounts').get() as { c: number }).c
+      const ownerName = (process.env.OWNER_USERNAME || 'abstract').trim().toLowerCase()
+      const role: AccountRole = username.toLowerCase() === ownerName || total === 0 ? 'owner' : 'member'
+      conn.prepare('INSERT INTO accounts (id, username, display_name, password_hash, role, banned, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(
+        id, username, displayName.slice(0, 32), hashPassword(password), role, now,
       )
       const token = randomBytes(32).toString('hex')
       conn.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)').run(
@@ -224,7 +286,7 @@ export async function handleAccounts(req: IncomingMessage, res: ServerResponse):
       sendJson(
         res,
         201,
-        serializeAccount({ id, username, displayName: displayName.slice(0, 32), createdAt: now }),
+        serializeAccount({ id, username, displayName: displayName.slice(0, 32), role, banned: false, createdAt: now }),
         { 'Set-Cookie': sessionCookieHeader(token, SESSION_TTL_MS / 1000) },
       )
       return true
@@ -235,21 +297,26 @@ export async function handleAccounts(req: IncomingMessage, res: ServerResponse):
       const username = String(body.username ?? '').trim()
       const password = String(body.password ?? '')
       const conn = getDb()
-      const row = conn.prepare('SELECT id, username, display_name, password_hash, created_at FROM accounts WHERE username = ?').get(username) as
-        | { id: string; username: string; display_name: string; password_hash: string; created_at: number }
+      const row = conn.prepare('SELECT id, username, display_name, password_hash, role, banned, created_at FROM accounts WHERE username = ?').get(username) as
+        | { id: string; username: string; display_name: string; password_hash: string; role: string; banned: number; created_at: number }
         | undefined
       if (!row || !verifyPassword(password, row.password_hash)) {
         sendJson(res, 401, { error: 'Invalid username or password.' })
+        return true
+      }
+      if (row.banned) {
+        sendJson(res, 403, { error: 'This account is banned.' })
         return true
       }
       const token = randomBytes(32).toString('hex')
       conn.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)').run(
         sha256(token), row.id, Date.now() + SESSION_TTL_MS,
       )
+      const role = (['owner', 'admin', 'mod', 'member'].includes(row.role) ? row.role : 'member') as AccountRole
       sendJson(
         res,
         200,
-        serializeAccount({ id: row.id, username: row.username, displayName: row.display_name, createdAt: row.created_at }),
+        serializeAccount({ id: row.id, username: row.username, displayName: row.display_name, role, banned: false, createdAt: row.created_at }),
         { 'Set-Cookie': sessionCookieHeader(token, SESSION_TTL_MS / 1000) },
       )
       return true

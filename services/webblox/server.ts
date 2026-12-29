@@ -26,8 +26,10 @@ const handleBlox = createBloxHandler({
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   let response: Response;
-  if (url.pathname === "/" || url.pathname === BLOX_PREFIX.slice(0, -1)) {
+  if (url.pathname === "/" || url.pathname === BLOX_PREFIX.slice(0, -1) || url.pathname === "/blox" || url.pathname === "/blox/") {
     response = new Response(null, { status: 308, headers: { location: `${BLOX_PREFIX}${url.search}` } });
+  } else if (url.pathname.startsWith("/blox/")) {
+    response = new Response(null, { status: 308, headers: { location: `${BLOX_PREFIX}${url.pathname.slice(6)}${url.search}` } });
   } else if (url.pathname.startsWith(BLOX_PREFIX)) {
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) if (typeof value === "string") headers.set(name, value);
@@ -47,4 +49,4 @@ server.on("upgrade", (req, socket, head) => {
   else socket.destroy();
 });
 
-server.listen(PORT, HOST, () => console.log(`[webblox] http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}/blox/`));
+server.listen(PORT, HOST, () => console.log(`[abstractblox] http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}${BLOX_PREFIX}`));

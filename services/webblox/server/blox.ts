@@ -7,7 +7,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, normalize, resolve, sep } from "node:path";
 
-export const BLOX_PREFIX = "/blox/";
+export const BLOX_PREFIX = "/abstractblox/";
 
 const HOST_FILES: Record<string, true> = { "index.html": true, "host.js": true, "host.css": true, "sw.js": true };
 const MIME_TYPES: Record<string, string> = {

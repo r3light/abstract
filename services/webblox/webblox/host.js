@@ -609,8 +609,67 @@ window.addEventListener("unhandledrejection", (ev) => {
   bloxLog("unhandledrejection", ev.reason?.message || String(ev.reason));
 });
 
+function isLowPowerMode() {
+  try {
+    if (new URLSearchParams(location.search).get("low") === "1") return true;
+    const raw = localStorage.getItem("abstract-v4:settings:v2");
+    if (raw && JSON.parse(raw)?.lowPowerMode) return true;
+  } catch {}
+  return false;
+}
+
+function applyLowPowerMode() {
+  document.documentElement.setAttribute("data-low-power", "");
+  // 1. Cap devicePixelRatio to 1x to avoid 4x pixel fill cost on HiDPI Chromebooks.
+  try {
+    Object.defineProperty(window, "devicePixelRatio", { get: () => 1, configurable: true });
+  } catch {}
+  // 2. Strip MSAA and prefer low-power/desynchronized WebGL2 contexts before WasmPlayer boots.
+  const origGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+    if (type === "webgl2" || type === "webgl" || type === "experimental-webgl") {
+      return origGetContext.call(this, type, {
+        ...(attrs && typeof attrs === "object" ? attrs : {}),
+        antialias: false,
+        powerPreference: "low-power",
+        desynchronized: true,
+      });
+    }
+    return origGetContext.call(this, type, attrs);
+  };
+  // 3. Inject lightweight Roblox FFlags into PinnedFlags.json responses (leaves MacBook/desktop untouched).
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const res = await origFetch(input, init);
+    const url = typeof input === "string" ? input : input?.url || "";
+    if (url.includes("PinnedFlags.json") && res.ok) {
+      try {
+        const data = await res.clone().json();
+        data.applicationSettings = {
+          ...(data.applicationSettings || {}),
+          DFIntTaskSchedulerTargetFps: "30",
+          FIntDebugForceMSAASamples: "0",
+          FIntRenderShadowIntensity: "0",
+          FFlagGlobalWindRendering: "False",
+          FFlagWasmPreferWebGPU: "False",
+          FFlagDebugForceFutureIsBrightPhase3: "False",
+        };
+        return new Response(JSON.stringify(data), {
+          status: res.status,
+          statusText: res.statusText,
+          headers: { "content-type": "application/json" },
+        });
+      } catch {}
+    }
+    return res;
+  };
+  bloxLog("lowpower.enabled", "dpr=1 aa=false fps=30 shadows=0");
+}
+
 async function boot() {
-  bloxLog("boot.start", `url=${location.href} coi=${window.crossOriginIsolated} sab=${typeof SharedArrayBuffer}`);
+  const lowPower = isLowPowerMode();
+  if (lowPower) applyLowPowerMode();
+  bloxLog("boot.start", `url=${location.href} coi=${window.crossOriginIsolated} sab=${typeof SharedArrayBuffer} low=${lowPower}`);
   if (!window.crossOriginIsolated) {
     throw new Error("This page is not cross-origin isolated, so the engine cannot use shared memory.");
   }

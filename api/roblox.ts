@@ -257,9 +257,20 @@ async function fetchSearchCatalog(query: string): Promise<RobloxCatalogPayload> 
   return payload
 }
 
-export function sendRobloxLauncher(res: ServerResponse) {
-  const launcherUrl = validatedWebbloxUrl(process.env.WEBBLOX_URL)?.href ?? null
-  sendJson(res, { launcherUrl })
+export function sendRobloxLauncher(res: ServerResponse, req?: IncomingMessage) {
+  const configured = validatedWebbloxUrl(process.env.WEBBLOX_URL)
+  if (!configured) {
+    sendJson(res, { launcherUrl: null })
+    return
+  }
+  const reqHost = req?.headers.host
+  const localConfigured = ['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname)
+  if (reqHost && localConfigured && !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(reqHost)) {
+    const proto = req?.headers['x-forwarded-proto'] === 'https' || reqHost.endsWith('.trycloudflare.com') ? 'https' : 'http'
+    sendJson(res, { launcherUrl: `${proto}://${reqHost}/abstractblox/` })
+    return
+  }
+  sendJson(res, { launcherUrl: configured.href })
 }
 
 export async function sendRobloxCovers(res: ServerResponse) {

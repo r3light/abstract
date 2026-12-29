@@ -275,4 +275,98 @@ body,
   -webkit-backdrop-filter: none !important;
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
+  box-shadow: none !important;
+}
+
+/* --- Theme-tinted surfaces, depth & layered elevation shadows --- */
+:root {
+  --tint-border: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.08));
+  --tint-surface: color-mix(in srgb, var(--accent) 5.5%, var(--modal-bg));
+  --tint-rail: color-mix(in srgb, var(--accent) 4.5%, var(--rail-bg));
+  --elev-pill:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 10px 28px rgba(0, 0, 0, 0.38),
+    0 1px 8px color-mix(in srgb, var(--accent) 10%, transparent);
+  --elev-panel:
+    0 1px 0 rgba(255, 255, 255, 0.07) inset,
+    0 22px 58px rgba(0, 0, 0, 0.48),
+    0 2px 18px color-mix(in srgb, var(--accent) 8%, transparent);
+  --elev-card:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme='light'] {
+  --tint-border: color-mix(in srgb, var(--accent) 16%, rgba(0, 0, 0, 0.08));
+  --elev-pill:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 8px 22px rgba(0, 0, 0, 0.08);
+  --elev-panel:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 18px 46px rgba(0, 0, 0, 0.1);
+  --elev-card:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 6px 18px rgba(0, 0, 0, 0.06);
+}
+
+.topbar__clock,
+.topbar__pill,
+.topbar__icon,
+.topbar__reveal,
+.sidebar__orb,
+.sidebar__pill,
+.rbx__search,
+.rbx__icon-btn {
+  border-color: var(--tint-border);
+  background: color-mix(in srgb, var(--tint-surface) 80%, transparent);
+  box-shadow: var(--elev-pill);
+}
+
+.workspace-rail,
+.sm-shell,
+.adm__rail,
+.adm__main,
+.mv-side,
+.mv-dock,
+.bv__rail,
+.rbx__hero,
+.rbx__modal {
+  border-color: var(--tint-border);
+  background: color-mix(in srgb, var(--tint-rail) 84%, transparent);
+  box-shadow: var(--elev-panel);
+}
+
+.sm-card,
+.adm__card,
+.gv__card,
+.shortcut,
+.home__search {
+  border-color: var(--tint-border);
+  box-shadow: var(--elev-card);
+  transition: transform 200ms var(--spring), box-shadow 200ms var(--ease), border-color 180ms var(--ease);
+}
+
+.shortcut:hover,
+.gv__card:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.rbx__art {
+  box-shadow: var(--elev-card);
+}
+
+.rbx__card:hover .rbx__art {
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.46),
+    0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.app::after {
+  box-shadow:
+    0 0 0 var(--frame-radius) var(--frame-outer),
+    inset 0 0 120px color-mix(in srgb, var(--accent) 6%, transparent);
 }

@@ -91,7 +91,12 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      allowedHosts: true,
       proxy: {
+        '/abstractblox': {
+          target: `http://127.0.0.1:${process.env.WEBBLOX_PORT ?? '8080'}`,
+          changeOrigin: false,
+        },
         '/blox': {
           target: `http://127.0.0.1:${process.env.WEBBLOX_PORT ?? '8080'}`,
           changeOrigin: false,

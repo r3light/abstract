@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react'
 import { robloxPlayUrl, validatedWebbloxUrl } from '../lib/roblox'
 import { authActions, useAuthStore } from '../store/auth'
+import { useV3Settings } from '../store/settings'
 import './RobloxView.css'
 
 interface RobloxCatalogGame {
@@ -122,6 +123,7 @@ export function RobloxView({
   topBarHidden?: boolean
   onOpenBrowser?: (url: string) => void
 }) {
+  const settings = useV3Settings()
   const auth = useAuthStore()
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
@@ -190,7 +192,9 @@ export function RobloxView({
         else window.location.assign('https://www.roblox.com/login')
         return
       }
-      window.location.assign(robloxPlayUrl(game.id, launcher))
+      const target = new URL(robloxPlayUrl(game.id, launcher))
+      if (settings.lowPowerMode) target.searchParams.set('low', '1')
+      window.location.assign(target.href)
       return
     }
     window.open(robloxPlayUrl(game.id, null), '_blank', 'noopener,noreferrer')
@@ -230,8 +234,8 @@ export function RobloxView({
             type="button"
             className="rbx__icon-btn"
             onClick={() => setAuthOpen(true)}
-            aria-label="Sign in & Webblox options"
-            title="Sign in & Webblox"
+            aria-label="Sign in & AbstractBlox options"
+            title="Sign in & AbstractBlox"
           >
             <SlidersHorizontal size={16} />
           </button>
@@ -272,7 +276,7 @@ export function RobloxView({
               <div className="rbx__hero-actions">
                 <button type="button" className="rbx__cta" onClick={() => launchGame(hero)}>
                   <Play size={15} fill="currentColor" />
-                  <span>{launcher ? 'Play in Webblox' : 'Play'}</span>
+                  <span>{launcher ? 'Play in AbstractBlox' : 'Play'}</span>
                 </button>
                 <button
                   type="button"
@@ -393,13 +397,13 @@ export function RobloxView({
         <div className="rbx__modal-backdrop" onClick={() => setAuthOpen(false)}>
           <div className="rbx__modal" role="dialog" aria-modal="true" aria-label="Roblox sign in" onClick={(e) => e.stopPropagation()}>
             <div className="rbx__modal-head">
-              <h2>Roblox account &amp; Webblox</h2>
+              <h2>Roblox account &amp; AbstractBlox</h2>
               <button type="button" className="rbx__clear" onClick={() => setAuthOpen(false)} aria-label="Close">
                 <X size={16} />
               </button>
             </div>
             <p className="rbx__modal-copy">
-              Sign in directly on Roblox to keep your password and 2FA off this server. Once signed in, launch games through Webblox or directly on Roblox.
+              Sign in directly on Roblox to keep your password and 2FA off this server. Once signed in, launch games through AbstractBlox or directly on Roblox.
             </p>
             <div className="rbx__modal-actions">
               <button type="button" className="rbx__cta" onClick={() => openRobloxLogin(true)}>
@@ -420,13 +424,13 @@ export function RobloxView({
                   }}
                 >
                   <Play size={14} />
-                  <span>Open Webblox launcher</span>
+                  <span>Open AbstractBlox launcher</span>
                 </button>
               )}
             </div>
             <div className="rbx__modal-foot">
               {launcher
-                ? `Webblox configured: ${launcher.href}`
+                ? `AbstractBlox configured: ${launcher.href}`
                 : 'Tip: run services/webblox (bun run fetch:webblox && bun start) and set WEBBLOX_URL=http://127.0.0.1:8080/blox/ to launch in-browser.'}
             </div>
           </div>

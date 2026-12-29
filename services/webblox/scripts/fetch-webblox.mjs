@@ -25,8 +25,8 @@ const BINARY_TYPE = "WebClientApp";
 const CLIENT_VERSION_URL = `https://clientsettings.roblox.com/v2/client-version/${BINARY_TYPE}`;
 const FLAGS_URL = `https://clientsettingscdn.roblox.com/v2/settings/application/${BINARY_TYPE}`;
 const CDN = "https://setup.rbxcdn.com/webclient";
-// Loaded by WasmPlayer.js by name; everything else comes from the metadata list.
-const CORE = ["WasmPlayer.js", "WebClient.js", "WebClient.wasm", "WebClient.metadata.json", "audio-processor-fast.js"];
+// Loaded by WasmPlayer.js by name; everything else comes from the index/metadata list.
+const CORE = ["WasmPlayer.js", "WebClient.js", "WebClient.wasm", "audio-processor-fast.js"];
 const CONCURRENCY = 16;
 const RETRIES = 3;
 const VERSION_RE = /^version-[0-9a-f]{16}$/;
@@ -70,6 +70,26 @@ async function download(url, path, expectedSize) {
     }
   }
   throw new Error(`${url}: ${lastError.message}`);
+}
+
+function parseFsIndex(text) {
+  const lines = text.split(/\r?\n/);
+  if (lines[0]?.trim() !== "rbxfsindex 1") throw new Error("WebClient.fsindex.txt is malformed");
+  const entries = [];
+  let prev = "";
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    const parts = line.split("\t");
+    if (parts.length !== 3) continue;
+    const prefixLen = Number(parts[0]);
+    const suffix = parts[1];
+    const size = Number(parts[2]);
+    if (!Number.isInteger(prefixLen) || prefixLen < 0 || prefixLen > prev.length || !Number.isFinite(size)) continue;
+    prev = prev.slice(0, prefixLen) + suffix;
+    entries.push({ path: prev, size });
+  }
+  return entries;
 }
 
 async function pool(items, worker) {
@@ -123,6 +143,21 @@ async function main() {
     const fetched = await download(`${base}/${name}`, join(OUT, name));
     console.log(`[webblox] ${fetched ? "fetched" : "kept"} ${name}`);
   }
+  // Fetch the asset index: newer builds use WebClient.fsindex.txt (rbxfsindex 1),
+  // older pinned builds use WebClient.metadata.json.
+  let rawEntries = null;
+  try {
+    const fetched = await download(`${base}/WebClient.fsindex.txt`, join(OUT, "WebClient.fsindex.txt"));
+    console.log(`[webblox] ${fetched ? "fetched" : "kept"} WebClient.fsindex.txt`);
+    rawEntries = parseFsIndex(await readFile(join(OUT, "WebClient.fsindex.txt"), "utf8"));
+  } catch {
+    const fetched = await download(`${base}/WebClient.metadata.json`, join(OUT, "WebClient.metadata.json"));
+    console.log(`[webblox] ${fetched ? "fetched" : "kept"} WebClient.metadata.json`);
+    const metadata = JSON.parse(await readFile(join(OUT, "WebClient.metadata.json"), "utf8"));
+    if (!Array.isArray(metadata)) throw new Error("WebClient.metadata.json is not a file list");
+    rawEntries = metadata;
+  }
+
   for (const name of GZIP) {
     const path = join(OUT, name);
     if ((await sizeOnDisk(`${path}.gz`)) >= 0) continue;
@@ -131,9 +166,7 @@ async function main() {
     console.log(`[webblox] gzipped ${name} (${((await sizeOnDisk(`${path}.gz`)) / 1e6).toFixed(1)} MB)`);
   }
 
-  const metadata = JSON.parse(await readFile(join(OUT, "WebClient.metadata.json"), "utf8"));
-  if (!Array.isArray(metadata)) throw new Error("WebClient.metadata.json is not a file list");
-  const files = metadata.filter(entry => {
+  const files = rawEntries.filter(entry => {
     // Paths are rooted at the engine base; refuse anything that would escape OUT.
     const ok = typeof entry?.path === "string" && entry.path.startsWith("/") && !entry.path.split("/").includes("..");
     if (!ok) console.warn(`[webblox] skipping bad metadata entry ${JSON.stringify(entry)}`);

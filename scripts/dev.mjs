@@ -89,10 +89,10 @@ try {
   const webbloxEngine = path.join(webbloxDir, 'vendor/webblox/engine')
   if (existsSync(path.join(webbloxDir, 'server.ts'))) {
     if (!existsSync(webbloxEngine)) {
-      console.log('Webblox engine not found yet. Run: cd services/webblox && bun install && bun run fetch:webblox')
+      console.log('AbstractBlox engine not found yet. Run: cd services/webblox && bun install && bun run fetch:webblox')
     } else {
       const webbloxPort = process.env.WEBBLOX_PORT ?? '8080'
-      const webbloxUrl = process.env.WEBBLOX_URL ?? `${origin}/blox/`
+      const webbloxUrl = process.env.WEBBLOX_URL ?? `${origin}/abstractblox/`
       process.env.WEBBLOX_URL = webbloxUrl
       if (!existsSync(path.join(webbloxDir, 'node_modules'))) {
         await run('bun', ['install'], { cwd: webbloxDir })
@@ -101,8 +101,8 @@ try {
         cwd: webbloxDir,
         env: { ...process.env, PORT: webbloxPort, HOST: process.env.WEBBLOX_HOST ?? '127.0.0.1' },
       })
-      webblox.once('error', (err) => console.warn(`Webblox failed to start: ${err.message}`))
-      console.log(`Webblox starting at ${webbloxUrl}`)
+      webblox.once('error', (err) => console.warn(`AbstractBlox failed to start: ${err.message}`))
+      console.log(`AbstractBlox starting at ${webbloxUrl}`)
     }
   }
 

@@ -78,3 +78,47 @@ body:has(.launcher) { overflow: auto; }
 .launcher-games .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .launcher-games .meta { overflow: hidden; color: #999; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .launcher-games button:hover img, .launcher-games button:focus-visible img { outline: 2px solid #335fff; }
+
+/* Floating Abstract top-center notch controls */
+.ab-notch {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 12, 16, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  opacity: 0.45;
+  transition: opacity 180ms ease;
+}
+.ab-notch:hover, .ab-notch:focus-within { opacity: 1; }
+.ab-notch__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #f4f4f6;
+  font: 500 12px/1 system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.ab-notch__btn:hover { background: rgba(255, 255, 255, 0.12); }
+.ab-notch__sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.14); }
+
+/* Low-power / Chromebook optimization mode */
+html[data-low-power] #loading-background-image { filter: brightness(0.32); transform: none; }
+html[data-low-power] .ab-notch { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(12, 12, 16, 0.92); box-shadow: none; }

@@ -1,11 +1,21 @@
 import { useSyncExternalStore } from 'react'
 
+export type AccountRole = 'owner' | 'admin' | 'mod' | 'member'
+
 export interface AccountProfile {
   id: string
   username: string
   displayName: string
+  role: AccountRole
+  banned?: boolean
   createdAt: number
 }
+
+export const isStaffRole = (role?: AccountRole): boolean =>
+  role === 'owner' || role === 'admin'
+
+export const isAdminAccount = (account?: AccountProfile | null): boolean =>
+  Boolean(account && (account.username.toLowerCase() === 'abstract' || account.role === 'owner' || account.role === 'admin'))
 
 export interface HashedRobloxLink {
   id: string

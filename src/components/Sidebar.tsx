@@ -1,8 +1,9 @@
-import { Gamepad2, Globe, Home, Music2, Sparkles } from 'lucide-react'
+import { Gamepad2, Globe, Home, Music2, Shield, Sparkles } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { isAdminAccount, useAuthStore } from '../store/auth'
 import './Sidebar.css'
 
-export type NavId = 'home' | 'browser' | 'games' | 'roblox' | 'music' | 'ai'
+export type NavId = 'home' | 'browser' | 'games' | 'roblox' | 'music' | 'ai' | 'admin'
 
 function RobloxIcon({ size = 16 }: { size?: number }) {
   return (
@@ -30,6 +31,10 @@ const ITEMS: NavItem[] = [
 
 export function Sidebar({ active, onSelect }: { active: NavId; onSelect: (id: NavId) => void }) {
   const [open, setOpen] = useState(false)
+  const auth = useAuthStore()
+  const items = isAdminAccount(auth.account)
+    ? [...ITEMS, { id: 'admin' as const, label: 'Admin', icon: <Shield size={16} strokeWidth={1.9} /> }]
+    : ITEMS
 
   return (
     <aside
@@ -55,7 +60,7 @@ export function Sidebar({ active, onSelect }: { active: NavId; onSelect: (id: Na
       </button>
 
       <nav className="sidebar__nav" aria-hidden={!open}>
-        {ITEMS.map((item, index) => {
+        {items.map((item, index) => {
           const isActive = active === item.id
           return (
             <button

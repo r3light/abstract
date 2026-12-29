@@ -14,6 +14,7 @@ const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ def
 const RobloxView = lazy(() => import('./components/RobloxView').then((m) => ({ default: m.RobloxView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
+const AdminView = lazy(() => import('./components/AdminView').then((m) => ({ default: m.AdminView })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const EduTutoringPage = lazy(() => import('./components/EduTutoringPage').then((m) => ({ default: m.EduTutoringPage })))
 
@@ -103,6 +104,7 @@ export default function App() {
           {active === 'roblox' && <RobloxView topBarHidden={topBarHidden} onOpenBrowser={openInBrowser} />}
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
+          {active === 'admin' && <AdminView topBarHidden={topBarHidden} />}
           {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
         </Suspense>
       </main>

@@ -30,7 +30,7 @@ export function validatedWebbloxUrl(value?: string): URL | null {
     const url = new URL(value)
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
     if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null
-    if (url.username || url.password || url.search || url.hash || !url.pathname.endsWith('/blox/')) return null
+    if (url.username || url.password || url.search || url.hash || (!url.pathname.endsWith('/abstractblox/') && !url.pathname.endsWith('/blox/'))) return null
     return url
   } catch {
     return null

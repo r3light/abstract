@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleAccounts } from './accounts.ts'
+import { handleAdmin } from './admin.ts'
 import { handleChat } from './chat.ts'
 import { handleFilterTelemetry } from './filter-telemetry.ts'
 import { handleMusic } from './music.ts'
@@ -40,13 +41,18 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     return true
   }
 
+  if (pathname.startsWith('/api/admin/')) {
+    await handleAdmin(req, res)
+    return true
+  }
+
   if (pathname.startsWith('/api/music/')) {
     await handleMusic(req, res)
     return true
   }
 
   if (req.method === 'GET' && pathname === '/api/roblox') {
-    sendRobloxLauncher(res)
+    sendRobloxLauncher(res, req)
     return true
   }
 

@@ -94,7 +94,7 @@ export async function wafGate(req: IncomingMessage, res: ServerResponse): Promis
   const area = areaFor(path)
   const decision = await networkPolicy(ip)
   if (decision) return rejected(res, decision, ip, area)
-  if (path.startsWith('/blox/') && hasPass(req)) return false
+  if ((path.startsWith('/abstractblox/') || path.startsWith('/blox/')) && hasPass(req)) return false
   if (await limited('all', ip, 1800)) return rejected(res, slowDown('Request limit'), ip, area)
   if (req.method === 'GET' && (path === '/firewall/pow.js' || path === '/firewall/worker.js')) return false
   if (path === '/__waf/verify' && req.method === 'POST') return verify(req, res, ip)
