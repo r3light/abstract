@@ -131,6 +131,7 @@ export function RobloxView({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [launcher, setLauncher] = useState<URL | null>(null)
+  const [playing, setPlaying] = useState<{ title: string; url: string } | null>(null)
   const [expandedSort, setExpandedSort] = useState<string | null>(null)
   const [selected, setSelected] = useState<RobloxCatalogGame | null>(null)
   const [authOpen, setAuthOpen] = useState(false)
@@ -185,7 +186,7 @@ export function RobloxView({
       creatorName: game.creatorName,
       iconUrl: game.iconUrl,
     })
-    if (launcher) {
+    if (launcher && settings.robloxLaunchMode !== 'roblox') {
       const signedIn = await hasLocalRobloxSession()
       if (!signedIn) {
         if (onOpenBrowser) onOpenBrowser('https://www.roblox.com/login')
@@ -194,10 +195,12 @@ export function RobloxView({
       }
       const target = new URL(robloxPlayUrl(game.id, launcher))
       if (settings.lowPowerMode) target.searchParams.set('low', '1')
-      window.location.assign(target.href)
+      setPlaying({ title: game.name, url: target.href })
       return
     }
-    window.open(robloxPlayUrl(game.id, null), '_blank', 'noopener,noreferrer')
+    const fallbackUrl = robloxPlayUrl(game.id, null)
+    if (onOpenBrowser) onOpenBrowser(fallbackUrl)
+    else window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
   }
 
   function openRobloxLogin(inTab: boolean) {
@@ -209,6 +212,20 @@ export function RobloxView({
 
   const hero = selected ?? catalog?.featured ?? null
   const heroRatio = hero ? likeRatio(hero.upVotes, hero.downVotes) : null
+
+  if (playing) {
+    return (
+      <section className="rbx rbx--playing" aria-label={playing.title}>
+        <iframe
+          className="rbx__frame"
+          src={playing.url}
+          title={playing.title}
+          allow="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; cross-origin-isolated"
+          allowFullScreen
+        />
+      </section>
+    )
+  }
 
   return (
     <section className={`rbx${topBarHidden ? ' rbx--compact' : ''}`} aria-label="Roblox">
@@ -281,7 +298,11 @@ export function RobloxView({
                 <button
                   type="button"
                   className="rbx__ghost"
-                  onClick={() => window.open(`https://www.roblox.com/games/${hero.id}`, '_blank', 'noopener,noreferrer')}
+                  onClick={() => {
+                    const url = `https://www.roblox.com/games/${hero.id}`
+                    if (onOpenBrowser) onOpenBrowser(url)
+                    else window.open(url, '_blank', 'noopener,noreferrer')
+                  }}
                 >
                   <ExternalLink size={14} />
                   <span>Roblox page</span>

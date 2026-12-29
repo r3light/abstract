@@ -3,6 +3,7 @@ import { AppBackground, CursorSpotlight } from './components/Backgrounds'
 import { HomePage } from './components/HomePage'
 import { type SettingsTab } from './components/SettingsPage'
 import { Sidebar, type NavId } from './components/Sidebar'
+import { StatsOverlay } from './components/StatsOverlay'
 import { TopBar } from './components/TopBar'
 import { TosGate } from './components/TosGate'
 import { getForcedRole, isTeacherRole, type RoleAssessment } from './lib/role-categorizer'
@@ -119,10 +120,10 @@ export default function App() {
         browserMode={browserVisible}
         musicSearch={musicVisible ? { value: musicQuery, onChange: setMusicQuery } : undefined}
       />
-      <main className="canvas">
+      <main className={`canvas canvas--nested${topBarHidden ? ' canvas--nested-full' : ''}`}>
         <Suspense fallback={null}>
           {(browserVisible || settings.holdTabs) && (
-            <div hidden={!browserVisible}>
+            <div hidden={!browserVisible} className="canvas__pane">
               <BrowserView topBarHidden={topBarHidden} visible={browserVisible} />
             </div>
           )}
@@ -132,10 +133,13 @@ export default function App() {
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
           {active === 'admin' && isAdminAccount(auth.account) && <AdminView topBarHidden={topBarHidden} />}
-          {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
         </Suspense>
       </main>
+      <Suspense fallback={null}>
+        {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
+      </Suspense>
       <TosGate />
+      {settings.statsForNerds && <StatsOverlay />}
     </div>
   )
 }

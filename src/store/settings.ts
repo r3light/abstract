@@ -69,6 +69,8 @@ export type V3Settings = {
   glass: boolean
   reduceMotion: boolean
   lowPowerMode: boolean
+  statsForNerds: boolean
+  robloxLaunchMode: 'abstractblox' | 'roblox'
   // Cloaking
   tabCloak: TabCloak
   cloakTitle: string
@@ -148,6 +150,8 @@ const DEFAULTS: V3Settings = {
   glass: false,
   reduceMotion: false,
   lowPowerMode: false,
+  statsForNerds: false,
+  robloxLaunchMode: 'abstractblox',
   tabCloak: 'custom',
   cloakTitle: '',
   cloakIcon: '',

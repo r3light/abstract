@@ -92,6 +92,10 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       allowedHosts: true,
+      headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'credentialless',
+      },
       proxy: {
         '/abstractblox': {
           target: `http://127.0.0.1:${process.env.WEBBLOX_PORT ?? '8080'}`,

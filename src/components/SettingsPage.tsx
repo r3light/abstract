@@ -9,7 +9,6 @@ import {
   SlidersHorizontal,
   Shield,
   User,
-  Search,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -36,15 +35,23 @@ import {
 } from '../store/settings'
 import { BackgroundPicker } from './BackgroundPicker'
 import { AccountPanel } from './AccountPanel'
+import { RobloxSettingsPanel } from './RobloxSettingsPanel'
 import { Dropdown } from './Dropdown'
 import './SettingsPage.css'
 
-export type SettingsTab = 'account' | 'general' | 'appearance' | 'cloaking' | 'panic' | 'proxy' | 'security' | 'credits'
+export type SettingsTab = 'account' | 'general' | 'appearance' | 'roblox' | 'cloaking' | 'panic' | 'proxy' | 'security' | 'credits'
+
+const RobloxIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M5.5 2.5L21.5 6.8L18.5 21.5L2.5 17.2L5.5 2.5ZM10.4 9.7L9.3 13.9L13.5 15L14.6 10.8L10.4 9.7Z" />
+  </svg>
+)
 
 const TABS: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
   { id: 'account', label: 'Account', icon: <User size={14} /> },
   { id: 'general', label: 'General', icon: <SlidersHorizontal size={14} /> },
   { id: 'appearance', label: 'Appearance', icon: <Palette size={14} /> },
+  { id: 'roblox', label: 'Roblox', icon: <RobloxIcon /> },
   { id: 'cloaking', label: 'Cloaking', icon: <EyeOff size={14} /> },
   { id: 'panic', label: 'Panic', icon: <AlertTriangle size={14} /> },
   { id: 'proxy', label: 'Proxy', icon: <Radio size={14} /> },
@@ -91,7 +98,6 @@ export function SettingsPage({
 }) {
   const s = useV3Settings()
   const [tab, setTab] = useState<SettingsTab>(initialTab)
-  const [tabQuery, setTabQuery] = useState('')
   const [recordingPanic, setRecordingPanic] = useState(false)
 
   useEffect(() => setTab(initialTab), [initialTab])
@@ -130,9 +136,6 @@ export function SettingsPage({
     window.location.replace(s.panicUrl || 'https://www.google.com')
   }
 
-  const filteredTabs = tabQuery.trim()
-    ? TABS.filter((t) => t.label.toLowerCase().includes(tabQuery.trim().toLowerCase()))
-    : TABS
 
   return (
     <div
@@ -144,29 +147,19 @@ export function SettingsPage({
     >
       <div className="sp" role="dialog" aria-modal="true" aria-label="Settings">
         <aside className="sp__tabs" role="tablist" aria-label="Settings sections">
-          <div className="sp__brand">Settings</div>
-          <label className="sp__search">
-            <Search size={14} aria-hidden="true" />
-            <input
-              type="search"
-              value={tabQuery}
-              onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Search settings"
-              aria-label="Search settings"
-            />
-          </label>
           <div className="sp__tab-list">
-            {filteredTabs.map((t) => (
+            {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.id}
+                aria-label={t.label}
+                title={t.label}
                 className={`sp__tab ${tab === t.id ? 'sp__tab--active' : ''}`}
                 onClick={() => setTab(t.id)}
               >
                 {t.icon}
-                <span>{t.label}</span>
               </button>
             ))}
           </div>
@@ -182,6 +175,7 @@ export function SettingsPage({
           {/* Scrollable settings workspace */}
           <div className="sm-stage">
           {tab === 'account' && <AccountPanel />}
+          {tab === 'roblox' && <RobloxSettingsPanel />}
           {tab === 'security' && (
             <section className="sm-card">
               <h2 className="sm-card__title">Firewall alerts</h2>
@@ -386,6 +380,12 @@ export function SettingsPage({
                 desc="Disables blur, aurora & shadows for low-end Chromebooks"
                 on={s.lowPowerMode}
                 onChange={(lowPowerMode) => updateV3Settings({ lowPowerMode })}
+              />
+              <ToggleTile
+                title="Stats for nerds"
+                desc="Show live FPS, frame time, memory & viewport overlay"
+                on={Boolean(s.statsForNerds)}
+                onChange={(statsForNerds) => updateV3Settings({ statsForNerds })}
               />
               <div className="sm-card sm-card--span2 sm-card--row">
                 <div className="sm-card__text">
