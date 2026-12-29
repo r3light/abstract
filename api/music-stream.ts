@@ -97,74 +97,20 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
   }
 }
 
-async function tryX8rrMusicServer(p: ResolveParams): Promise<ResolvedStream | null> {
-  const base = process.env.X8RR_MUSIC_URL?.replace(/\/+$/, '')
-  if (!base) return null
-  try {
-    const qs = new URLSearchParams({
-      id: p.id,
-      source: p.source ?? 'tidal',
-      ...(p.title ? { title: p.title } : {}),
-      ...(p.artist ? { artist: p.artist } : {}),
-      ...(p.duration ? { duration: String(Math.round(p.duration)) } : {}),
-    })
-    const url = `${base}/api/music/stream?${qs.toString()}`
-    await assertPlayable(url)
-    return { url, mimeType: 'audio/mp4', source: 'x8rr-music', isPreview: false }
-  } catch {
-    return null
-  }
-}
-
 async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
-  // Tier 1 (Primary — github.com/x8rr/music): optional self-hosted x8rr/music service,
-  // Tidal HiFi mirrors, then YouTube Music / yt-dlp audio pipeline.
-  const remote = await tryX8rrMusicServer(p)
-  if (remote) return remote
+  // JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN
+  const saavn = await resolveJioSaavnStream({
+    id: p.source === 'jiosaavn' ? p.id : undefined,
+    title: p.title,
+    artist: p.artist,
+    duration: p.duration,
+  })
+  if (saavn) {
+    await assertPlayable(saavn.url)
+    return saavn
+  }
 
-  const tidal = await tryTidalStream(p)
-  if (tidal) return { ...tidal, isPreview: false }
-
-  try {
-    const ytdlp = await resolveCherriYtdlpAudio(p.artist, p.title)
-    if (ytdlp && (ytdlp.file || ytdlp.url)) return ytdlp
-  } catch {}
-
-  // Tier 2 (Backup): JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN
-  try {
-    const saavn = await resolveJioSaavnStream({
-      id: p.source === 'jiosaavn' ? p.id : undefined,
-      title: p.title,
-      artist: p.artist,
-      duration: p.duration,
-    })
-    if (saavn) {
-      await assertPlayable(saavn.url)
-      return saavn
-    }
-  } catch {}
-
-  // Tier 3: SoundCloud api-v2 full-length AAC-160k fMP4 / progressive MP3
-  let scPreview: ResolvedStream | null = null
-  try {
-    const sc = await resolveSoundcloudAudio({
-      trackId: p.source === 'soundcloud' ? p.id : undefined,
-      artist: p.artist,
-      title: p.title,
-      duration: p.duration,
-    })
-    if (sc.file || sc.url) {
-      if (!sc.isPreview) return sc
-      scPreview = sc
-    }
-  } catch {}
-
-  // Tier 4: SoundCloud 30s snip or Deezer 30s preview fallback so playback still works
-  if (scPreview) return scPreview
-  const preview = await tryDeezerPreview(p.artist, p.title)
-  if (preview) return preview
-
-  throw new Error('No playable audio stream found for this track')
+  throw new Error('No playable JioSaavn stream found for this track')
 }
 
 export async function resolveMusicStream(params: ResolveParams): Promise<ResolvedStream> {
