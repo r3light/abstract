@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -6,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+// Skip PoW/rate-limit friction during local dev; production and tests keep WAF enabled.
+process.env.WAF_DISABLE ??= '1'
 const children = new Set()
 let vite
 let temp
@@ -80,6 +83,29 @@ try {
   }
   if (!ready) throw new Error('Chat did not become healthy within 15 seconds')
   console.log(`Chat ready for ${origin}. PostgreSQL data persists after Ctrl+C.`)
+
+  // Auto-start Webblox when its engine has been fetched locally.
+  const webbloxDir = path.join(root, 'services/webblox')
+  const webbloxEngine = path.join(webbloxDir, 'vendor/webblox/engine')
+  if (existsSync(path.join(webbloxDir, 'server.ts'))) {
+    if (!existsSync(webbloxEngine)) {
+      console.log('Webblox engine not found yet. Run: cd services/webblox && bun install && bun run fetch:webblox')
+    } else {
+      const webbloxPort = process.env.WEBBLOX_PORT ?? '8080'
+      const webbloxUrl = process.env.WEBBLOX_URL ?? `${origin}/blox/`
+      process.env.WEBBLOX_URL = webbloxUrl
+      if (!existsSync(path.join(webbloxDir, 'node_modules'))) {
+        await run('bun', ['install'], { cwd: webbloxDir })
+      }
+      const webblox = launch('bun', ['start'], {
+        cwd: webbloxDir,
+        env: { ...process.env, PORT: webbloxPort, HOST: process.env.WEBBLOX_HOST ?? '127.0.0.1' },
+      })
+      webblox.once('error', (err) => console.warn(`Webblox failed to start: ${err.message}`))
+      console.log(`Webblox starting at ${webbloxUrl}`)
+    }
+  }
+
   vite.printUrls()
 } catch (error) {
   console.error(`Development startup failed: ${error.message}`)

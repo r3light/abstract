@@ -90,6 +90,14 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.waf/**', '**/.data/**', '**/alerts.sqlite*'] } },
+    server: {
+      proxy: {
+        '/blox': {
+          target: `http://127.0.0.1:${process.env.WEBBLOX_PORT ?? '8080'}`,
+          changeOrigin: false,
+        },
+      },
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.waf/**', '**/.data/**', '**/alerts.sqlite*'] },
+    },
   }
 })

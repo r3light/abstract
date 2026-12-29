@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Download, Maximize2, Pause, Play, RotateCw, Settings, SkipBack, SkipForward, User, X } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
 import { activityActions, useActivityStore } from '../store/activity'
+import { useAuthStore } from '../store/auth'
 import { getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
@@ -25,6 +26,7 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
   const settings = useV3Settings()
+  const auth = useAuthStore()
   const { activeGame } = useActivityStore()
   const music = useMusicStore()
   const currentTrack = getCurrentTrack(music)
@@ -61,7 +63,7 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   const detail = mode === 'clock' && settings.showDate
     ? now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
     : mode === 'greeting' ? time : undefined
-  const account = settings.account?.displayName || 'Account'
+  const account = auth.account?.displayName || settings.account?.displayName || 'Account'
 
   if (hidden) {
     return (

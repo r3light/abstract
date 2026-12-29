@@ -35,6 +35,7 @@ import {
   type WidgetMode,
 } from '../store/settings'
 import { BackgroundPicker } from './BackgroundPicker'
+import { AccountPanel } from './AccountPanel'
 import { Dropdown } from './Dropdown'
 import './SettingsPage.css'
 
@@ -180,12 +181,7 @@ export function SettingsPage({
           </header>
           {/* Scrollable settings workspace */}
           <div className="sm-stage">
-          {tab === 'account' && (
-            <section className="sm-card">
-              <h2 className="sm-card__title">Accounts</h2>
-              <p className="sm-card__desc">Accounts and chat are temporarily disabled.</p>
-            </section>
-          )}
+          {tab === 'account' && <AccountPanel />}
           {tab === 'security' && (
             <section className="sm-card">
               <h2 className="sm-card__title">Firewall alerts</h2>

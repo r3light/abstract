@@ -11,6 +11,7 @@ import { ACCENTS, useV3Settings } from './store/settings'
 
 const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })))
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
+const RobloxView = lazy(() => import('./components/RobloxView').then((m) => ({ default: m.RobloxView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
@@ -99,6 +100,7 @@ export default function App() {
           )}
           {active === 'home' && <HomePage onBrowse={openInBrowser} />}
           {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
+          {active === 'roblox' && <RobloxView topBarHidden={topBarHidden} onOpenBrowser={openInBrowser} />}
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
           {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}

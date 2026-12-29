@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { handleAccounts } from './accounts.ts'
 import { handleChat } from './chat.ts'
 import { handleFilterTelemetry } from './filter-telemetry.ts'
 import { handleMusic } from './music.ts'
-import { sendRobloxCovers, sendRobloxLauncher } from './roblox.ts'
+import { receiveRobloxLog, sendRobloxCovers, sendRobloxGames, sendRobloxLauncher } from './roblox.ts'
 import { handleVqd } from './vqd.ts'
 
 export async function handleApiRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
@@ -34,6 +35,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     return true
   }
 
+  if (pathname.startsWith('/api/accounts/')) {
+    await handleAccounts(req, res)
+    return true
+  }
+
   if (pathname.startsWith('/api/music/')) {
     await handleMusic(req, res)
     return true
@@ -46,6 +52,16 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
 
   if (req.method === 'GET' && pathname === '/api/roblox/covers') {
     await sendRobloxCovers(res)
+    return true
+  }
+
+  if (req.method === 'GET' && pathname === '/api/roblox/games') {
+    await sendRobloxGames(req, res)
+    return true
+  }
+
+  if (req.method === 'POST' && pathname === '/api/roblox/log') {
+    await receiveRobloxLog(req, res)
     return true
   }
 

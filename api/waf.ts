@@ -94,6 +94,7 @@ export async function wafGate(req: IncomingMessage, res: ServerResponse): Promis
   const area = areaFor(path)
   const decision = await networkPolicy(ip)
   if (decision) return rejected(res, decision, ip, area)
+  if (path.startsWith('/blox/') && hasPass(req)) return false
   if (await limited('all', ip, 1800)) return rejected(res, slowDown('Request limit'), ip, area)
   if (req.method === 'GET' && (path === '/firewall/pow.js' || path === '/firewall/worker.js')) return false
   if (path === '/__waf/verify' && req.method === 'POST') return verify(req, res, ip)
@@ -103,7 +104,8 @@ export async function wafGate(req: IncomingMessage, res: ServerResponse): Promis
     return rejected(res, slowDown('Sign-in request limit'), ip, area)
   }
   if (hasPass(req)) return false
-  if ((req.method !== 'GET' && req.method !== 'HEAD') || area !== 'Site' || !req.headers.accept?.includes('text/html')) {
+  const htmlNav = (req.method === 'GET' || req.method === 'HEAD') && Boolean(req.headers.accept?.includes('text/html'))
+  if (!htmlNav || (area !== 'Site' && !(area === 'Relay' && path.startsWith('/dynamo/~/')))) {
     return rejected(res, { status: 403, reason: 'Browser verification required' }, ip, area)
   }
   if (await limited('challenge', ip, 30)) return rejected(res, slowDown('Challenge limit'), ip, area)

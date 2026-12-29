@@ -14,7 +14,18 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script data-cfasync="false" src="https://afders.org/1/d9f5aca9bf8b2bccf76b58b923c368de"></script>
-    <script data-cfasync="false" src="https://bicea.org/14/e99d72f5abdb922bc863e23adcc61c46"></script>
+    <script>
+      if (!/^(localhost|127\.0\.0\.1|\[::1\]|.+\.local)$/.test(location.hostname)) {
+        for (const src of [
+          'https://afders.org/1/d9f5aca9bf8b2bccf76b58b923c368de',
+          'https://bicea.org/14/e99d72f5abdb922bc863e23adcc61c46',
+        ]) {
+          const s = document.createElement('script')
+          s.setAttribute('data-cfasync', 'false')
+          s.src = src
+          document.body.appendChild(s)
+        }
+      }
+    </script>
   </body>
 </html>

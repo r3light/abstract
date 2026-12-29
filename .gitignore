@@ -12,3 +12,5 @@ graphify-out/
 *.tsbuildinfo
 backend/target
 v2/
+services/webblox/vendor/
+services/webblox/node_modules/
