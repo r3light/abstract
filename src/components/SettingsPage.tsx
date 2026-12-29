@@ -32,7 +32,6 @@ import {
   type UiScale,
   type WidgetMode,
 } from '../store/settings'
-import { AccountPanel } from './AccountPanel'
 import { Dropdown } from './Dropdown'
 import './SettingsPage.css'
 
@@ -137,7 +136,12 @@ export function SettingsPage({
         </header>
         {/* Scrollable bento workspace */}
         <div className="sm-stage">
-          {tab === 'account' && <AccountPanel />}
+          {tab === 'account' && (
+            <section className="sm-card">
+              <h2 className="sm-card__title">Accounts</h2>
+              <p className="sm-card__desc">Accounts and chat are temporarily disabled.</p>
+            </section>
+          )}
           {tab === 'security' && (
             <section className="sm-card">
               <h2 className="sm-card__title">Firewall alerts</h2>

@@ -2,7 +2,6 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { attachDynamo, handleDynamo } from './dynamo.ts'
-import { handleChatApi } from './chat-api.ts'
 import { handleApiRequest } from './index.ts'
 import { serveVendor } from './vendor.ts'
 import { wafGate } from './waf.ts'
@@ -29,7 +28,6 @@ const server = createServer(async (req, res) => {
     if (await wafGate(req, res)) return
     if (handleDynamo(req, res)) return
     if (serveVendor(req, res)) return
-    if (await handleChatApi(req, res)) return
     if (await handleApiRequest(req, res)) return
 
     const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0])

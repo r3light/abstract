@@ -14,7 +14,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       ok: true,
       engine: 'node',
       uptimeSec: Math.round(process.uptime()),
-      apis: ['health', 'telemetry/filters', 'vqd', 'chat', 'chat-api', 'music', 'roblox', 'dynamo'],
+      apis: ['health', 'telemetry/filters', 'vqd', 'chat', 'music', 'roblox', 'dynamo'],
     }))
     return true
   }

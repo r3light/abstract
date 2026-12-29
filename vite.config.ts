@@ -2,7 +2,6 @@ import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { handleChatApi } from './api/chat-api'
 import { attachDynamo, handleDynamo } from './api/dynamo'
 import { handleApiRequest } from './api/index'
 import { serveVendor, EPOXY_FILE, STOMP_DIR } from './api/vendor'
@@ -39,12 +38,6 @@ function apiMiddleware(): Plugin {
       next()
     })
     server.middlewares.use((req, res, next) => {
-      if (req.url?.startsWith('/chat-api/')) {
-        void handleChatApi(req, res).then((handled) => {
-          if (!handled) next()
-        }).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(JSON.stringify({ error: 'Chat server error' })) })
-        return
-      }
       if (!req.url?.startsWith('/api/')) return next()
       void handleApiRequest(req, res).then((handled) => {
         if (!handled) next()

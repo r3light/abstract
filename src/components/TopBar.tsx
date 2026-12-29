@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronUp, Settings, User } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
-import { useAuthStore } from '../store/auth'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
 import { MusicSearch } from './MusicSearch'
@@ -24,7 +23,6 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
   const settings = useV3Settings()
-  const auth = useAuthStore()
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
   const mode = hidden || browserMode || musicSearch ? 'hidden' : settings.widgetMode
@@ -56,7 +54,7 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   const detail = mode === 'clock' && settings.showDate
     ? now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
     : mode === 'greeting' ? time : undefined
-  const account = auth.user?.displayName || auth.user?.username || settings.account?.displayName || 'Account'
+  const account = settings.account?.displayName || 'Account'
 
   if (hidden) {
     return (

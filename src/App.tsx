@@ -13,7 +13,6 @@ const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
 const MiniPlayer = lazy(() => import('./components/MusicPlayerBar').then((m) => ({ default: m.MiniPlayer })))
-const ChatView = lazy(() => import('./components/chat/ChatView').then((m) => ({ default: m.ChatView })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const EduTutoringPage = lazy(() => import('./components/EduTutoringPage').then((m) => ({ default: m.EduTutoringPage })))
@@ -91,7 +90,6 @@ export default function App() {
               {active === 'home' && <HomePage onBrowse={openInBrowser} />}
               {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
               {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
-              {active === 'chat' && <ChatView topBarHidden={topBarHidden} onAccount={() => setModalTab('account')} />}
               {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
             </>
           )}
