@@ -81,3 +81,6 @@ body:has(.launcher) { overflow: auto; }
 
 /* Low-power / Chromebook optimization mode */
 html[data-low-power] #loading-background-image { filter: brightness(0.32); transform: none; }
+
+/* Hide cancel X button inside embedded AbstractBlox player */
+#loading-cancel { display: none !important; }
