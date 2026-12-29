@@ -1,9 +1,9 @@
-import { Gamepad2, Globe, Home, MessageCircle, Music2, Shield, Sparkles } from 'lucide-react'
+import { Gamepad2, Globe, Home, MessageCircle, Monitor, Music2, Shield, Sparkles } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isAdminAccount, useAuthStore } from '../store/auth'
 import './Sidebar.css'
 
-export type NavId = 'home' | 'browser' | 'games' | 'music' | 'chat' | 'ai' | 'admin'
+export type NavId = 'home' | 'browser' | 'games' | 'vms' | 'music' | 'chat' | 'ai' | 'admin'
 
 function RobloxIcon({ size = 16 }: { size?: number }) {
   return (
@@ -24,6 +24,7 @@ const ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: <Home size={16} strokeWidth={1.9} /> },
   { id: 'browser', label: 'Browser', icon: <Globe size={16} strokeWidth={1.9} /> },
   { id: 'games', label: 'Games', icon: <Gamepad2 size={16} strokeWidth={1.9} /> },
+  { id: 'vms', label: 'VMs', icon: <Monitor size={16} strokeWidth={1.9} /> },
   { id: 'music', label: 'Music', icon: <Music2 size={16} strokeWidth={1.9} /> },
   { id: 'chat', label: 'Chat', icon: <MessageCircle size={16} strokeWidth={1.9} /> },
   { id: 'ai', label: 'AI', icon: <Sparkles size={16} strokeWidth={1.9} /> },

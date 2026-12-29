@@ -1,5 +1,23 @@
-import { ChevronDown, ChevronUp, Pause, Play, Settings, SkipBack, SkipForward, User } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Globe,
+  Maximize2,
+  Monitor,
+  Pause,
+  Play,
+  RotateCw,
+  Settings,
+  SkipBack,
+  SkipForward,
+  Smartphone,
+  Trash2,
+  User,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { activityActions, useActivityStore } from '../store/activity'
 import { useAuthStore } from '../store/auth'
 import { getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { useV3Settings } from '../store/settings'
@@ -19,17 +37,19 @@ function greetingOf(hour: number) {
   return 'good evening'
 }
 
-export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpenBrowser, browserMode = false, musicSearch }: {
+export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpenBrowser, browserMode = false, vmPage = false, musicSearch }: {
   hidden: boolean
   onToggleHidden: () => void
   onOpenModal: (tab: SettingsTab) => void
   onNavigate: (page: NavId) => void
   onOpenBrowser: (url: string) => void
   browserMode?: boolean
+  vmPage?: boolean
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
   const settings = useV3Settings()
   const auth = useAuthStore()
+  const { activeVm } = useActivityStore()
   const music = useMusicStore()
   const currentTrack = getCurrentTrack(music)
   const [now, setNow] = useState(() => new Date())
@@ -37,8 +57,9 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpen
   const [notchOpen, setNotchOpen] = useState(false)
   const [notchLyrics, setNotchLyrics] = useState(false)
   const notchRef = useRef<HTMLDivElement>(null)
-  const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch
-  const mode = hidden || browserMode || musicSearch || musicMode ? 'hidden' : settings.widgetMode
+  const vmControlMode = Boolean(vmPage && activeVm) && !browserMode && !musicSearch
+  const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch && !vmControlMode
+  const mode = hidden || browserMode || musicSearch || vmControlMode || musicMode ? 'hidden' : settings.widgetMode
 
   useEffect(() => {
     if (hidden || browserMode || musicSearch) {
@@ -108,6 +129,91 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpen
         <div className="topbar__clock topbar__clock--url"><BrowserBar /></div>
       ) : musicSearch ? (
         <div className="topbar__clock topbar__clock--search"><MusicSearch {...musicSearch} /></div>
+      ) : vmControlMode && activeVm ? (
+        <div
+          ref={notchRef}
+          className={`notch-island notch-island--music${notchOpen ? ' notch-island--open' : ''}${notchOpen && notchLyrics ? ' notch-island--lyrics' : ''}`}
+          role={notchOpen ? 'dialog' : 'toolbar'}
+          aria-label={`${activeVm.name} VM controls`}
+        >
+          {notchOpen ? (
+            <NotchPanel
+              showLyrics={notchLyrics}
+              onToggleLyrics={() => setNotchLyrics((v) => !v)}
+              onClose={() => { setNotchOpen(false); setNotchLyrics(false) }}
+              onNavigate={onNavigate}
+            />
+          ) : (
+            <div className="topbar__clock--music-inner">
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => activityActions.stopVm()}
+                aria-label="Back to VMs"
+                title="Back to VMs"
+              >
+                <ArrowLeft size={13} />
+              </button>
+              <button
+                type="button"
+                className="topbar__music-title-btn"
+                onClick={() => setNotchOpen(true)}
+                title="Open Dynamic Island"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                {activeVm.os.toLowerCase().includes('android') ? <Smartphone size={13} /> : <Monitor size={13} />}
+                <span>{activeVm.name}</span>
+              </button>
+              <span className="topbar__game-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => activityActions.reloadVm()}
+                aria-label="Reload VM stream"
+                title="Reload stream"
+              >
+                <RotateCw size={13} />
+              </button>
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => onOpenBrowser(activeVm.url)}
+                aria-label="Open VM in proxy browser"
+                title="Open in proxy browser"
+              >
+                <Globe size={13} />
+              </button>
+              <a
+                href={activeVm.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="topbar__game-btn"
+                aria-label="Open VM in new tab"
+                title="Open in new tab"
+              >
+                <ExternalLink size={13} />
+              </a>
+              <button
+                type="button"
+                className="topbar__game-btn"
+                onClick={() => activityActions.requestVmFullscreen()}
+                aria-label="Fullscreen VM"
+                title="Fullscreen"
+              >
+                <Maximize2 size={13} />
+              </button>
+              <button
+                type="button"
+                className="topbar__game-btn topbar__game-btn--exit"
+                onClick={() => activityActions.terminateVm()}
+                aria-label="Terminate VM"
+                title="Terminate VM"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          )}
+        </div>
       ) : musicMode && currentTrack ? (
         <div
           ref={notchRef}

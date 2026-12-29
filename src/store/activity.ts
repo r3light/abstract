@@ -8,17 +8,30 @@ export interface ActiveGameSession {
   startedAt: number
 }
 
+export interface ActiveVmSession {
+  containerId: string
+  name: string
+  os: string
+  url: string
+}
+
 interface ActivityState {
   activeGame: ActiveGameSession | null
   gameReloadKey: number
+  activeVm: ActiveVmSession | null
+  vmReloadKey: number
 }
 
 let state: ActivityState = {
   activeGame: null,
   gameReloadKey: 0,
+  activeVm: null,
+  vmReloadKey: 0,
 }
 
 let gameFullscreenFn: (() => void) | null = null
+let vmFullscreenFn: (() => void) | null = null
+let vmTerminateFn: ((containerId: string) => void) | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((fn) => fn())
 
@@ -43,6 +56,32 @@ export const activityActions = {
   },
   requestGameFullscreen() {
     gameFullscreenFn?.()
+  },
+  startVm(vm: ActiveVmSession) {
+    state = { ...state, activeVm: vm, vmReloadKey: 0 }
+    emit()
+  },
+  stopVm() {
+    if (!state.activeVm) return
+    state = { ...state, activeVm: null, vmReloadKey: 0 }
+    vmFullscreenFn = null
+    emit()
+  },
+  reloadVm() {
+    if (!state.activeVm) return
+    state = { ...state, vmReloadKey: state.vmReloadKey + 1 }
+    emit()
+  },
+  setVmHandlers(handlers: { fullscreen?: (() => void) | null; terminate?: ((containerId: string) => void) | null }) {
+    if ('fullscreen' in handlers) vmFullscreenFn = handlers.fullscreen ?? null
+    if ('terminate' in handlers) vmTerminateFn = handlers.terminate ?? null
+  },
+  requestVmFullscreen() {
+    vmFullscreenFn?.()
+  },
+  terminateVm() {
+    const id = state.activeVm?.containerId
+    if (id) vmTerminateFn?.(id)
   },
   async downloadGameHtml() {
     const active = state.activeGame

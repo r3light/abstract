@@ -12,7 +12,7 @@ import { browserActions } from './store/browser'
 import { ACCENTS, useV3Settings } from './store/settings'
 
 const LAST_PAGE_KEY = 'abstract:last-page'
-const VALID_PAGES = new Set<NavId>(['home', 'browser', 'games', 'music', 'chat', 'ai', 'admin'])
+const VALID_PAGES = new Set<NavId>(['home', 'browser', 'games', 'vms', 'music', 'chat', 'ai', 'admin'])
 
 function loadLastPage(): NavId {
   try {
@@ -24,6 +24,7 @@ function loadLastPage(): NavId {
 
 const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })))
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
+const VmsView = lazy(() => import('./components/VmsView').then((m) => ({ default: m.VmsView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
 const ChatView = lazy(() => import('./components/v2chat/ChatView').then((m) => ({ default: m.ChatView })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
@@ -118,6 +119,7 @@ export default function App() {
         onNavigate={selectPage}
         onOpenBrowser={openInBrowser}
         browserMode={browserVisible}
+        vmPage={active === 'vms'}
         musicSearch={musicVisible ? { value: musicQuery, onChange: setMusicQuery } : undefined}
       />
       <main className={`canvas canvas--nested${topBarHidden ? ' canvas--nested-full' : ''}`}>
@@ -129,6 +131,7 @@ export default function App() {
           )}
           {active === 'home' && <HomePage onBrowse={openInBrowser} />}
           {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
+          {active === 'vms' && <VmsView onOpenBrowser={openInBrowser} />}
           {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
           {active === 'chat' && <ChatView onOpenProfile={() => setModalTab('account')} />}
           {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}

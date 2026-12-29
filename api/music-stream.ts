@@ -6,6 +6,7 @@ import { resolveJioSaavnStream } from './music-jiosaavn.ts'
 import { resolveMusicApiStream } from './music-rubiks.ts'
 import { resolveSoundcloudAudio } from './music-soundcloud.ts'
 import { resolveTidalMatch, tidalStreamTrack, type MusicSource } from './music-tidal.ts'
+import { resolveXcloudStream } from './music-xcloud.ts'
 import { resolveCherriYtdlpAudio } from './music-ytdlp.ts'
 
 export interface ResolvedStream {
@@ -102,8 +103,8 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
 async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
   const provider = (p.provider ?? 'auto').toLowerCase()
 
-  if (provider !== 'jiosaavn') {
-    // Tier 1: Rubiks-Head/MusicAPI (auto or specific provider: youtube/soundcloud/apple/spotify)
+  // Explicit MusicAPI providers: try Rubiks-Head/MusicAPI first, then fall back to Xcloud / JioSaavn
+  if (provider === 'youtube' || provider === 'soundcloud' || provider === 'apple' || provider === 'spotify') {
     try {
       const apiStream = await resolveMusicApiStream({
         id: p.id,
@@ -115,21 +116,46 @@ async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
       })
       if (apiStream?.url) return apiStream
     } catch {}
-    if (provider !== 'auto') {
-      throw new Error(`No playable ${provider} stream found via MusicAPI`)
-    }
   }
 
-  // JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN (explicit or auto backup)
-  const saavn = await resolveJioSaavnStream({
-    id: p.source === 'jiosaavn' ? p.id : undefined,
-    title: p.title,
-    artist: p.artist,
-    duration: p.duration,
-  })
-  if (saavn) {
-    await assertPlayable(saavn.url)
-    return saavn
+  // Tier 1: Xcloud InkTube / Entertain audio stream (unless JioSaavn is explicitly selected)
+  if (provider !== 'jiosaavn') {
+    try {
+      const xcloud = await resolveXcloudStream({
+        id: p.id,
+        source: p.source,
+        title: p.title,
+        artist: p.artist,
+        duration: p.duration,
+      })
+      if (xcloud && (xcloud.file || xcloud.url)) return xcloud
+    } catch {}
+  }
+
+  // Tier 2: JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN
+  try {
+    const saavn = await resolveJioSaavnStream({
+      id: p.source === 'jiosaavn' ? p.id : undefined,
+      title: p.title,
+      artist: p.artist,
+      duration: p.duration,
+    })
+    if (saavn) {
+      await assertPlayable(saavn.url)
+      return saavn
+    }
+  } catch {}
+
+  // Last resort when JioSaavn was explicitly selected and didn't have the track: fall back to Xcloud
+  if (provider === 'jiosaavn') {
+    const xcloud = await resolveXcloudStream({
+      id: p.id,
+      source: p.source,
+      title: p.title,
+      artist: p.artist,
+      duration: p.duration,
+    })
+    if (xcloud && (xcloud.file || xcloud.url)) return xcloud
   }
 
   throw new Error('No playable audio stream found for this track')

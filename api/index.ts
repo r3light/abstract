@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
-import { handleAccounts } from './accounts.ts'
+import { getSignedInAccount, handleAccounts } from './accounts.ts'
 import { handleAdmin } from './admin.ts'
 import { handleChat } from './chat.ts'
 import { handleFilterTelemetry } from './filter-telemetry.ts'
 import { handleMusic } from './music.ts'
 import { receiveRobloxLog, sendRobloxCovers, sendRobloxGames, sendRobloxLauncher } from './roblox.ts'
 import { createChat, type ChatHandler } from './v2chat/chat.ts'
+import { handleVms } from './vms.ts'
 import { handleVqd } from './vqd.ts'
 
 let v2Chat: ChatHandler | null = null
@@ -15,6 +16,16 @@ function getV2Chat(): ChatHandler {
     v2Chat = createChat(resolve(process.cwd(), '.data/v2-chat.sqlite'), {
       owners: (process.env.CHAT_OWNERS ?? 'abstract').split(',').map((s) => s.trim()).filter(Boolean),
       siteName: 'abstract',
+      externalAuth(req) {
+        const account = getSignedInAccount(req)
+        if (!account) return null
+        return {
+          username: account.username,
+          displayName: account.displayName,
+          role: account.role,
+          banned: Boolean(account.banned),
+        }
+      },
     })
   }
   return v2Chat
@@ -66,6 +77,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
 
   if (pathname.startsWith('/api/music/')) {
     await handleMusic(req, res)
+    return true
+  }
+
+  if (pathname.startsWith('/api/vms/')) {
+    await handleVms(req, res)
     return true
   }
 

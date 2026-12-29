@@ -5,6 +5,7 @@ import { jiosaavnSearch } from './music-jiosaavn.ts'
 import { musicLibraryStatus, serveLibraryTrack } from './music-library.ts'
 import { soundcloudSearch } from './music-soundcloud.ts'
 import { evictMusicStream, proxyUpstreamRanged, resolveMusicStream, serveLocalAudioFile } from './music-stream.ts'
+import { xcloudMusicBrowse, xcloudMusicSearch } from './music-xcloud.ts'
 import {
   BROWSE_PLAYLISTS,
   tidalPlaylistTracks,
@@ -48,6 +49,8 @@ const ALLOWED_ART_SUFFIXES = [
   '.tidal.com',
   '.sndcdn.com',
   '.googleusercontent.com',
+  '.ggpht.com',
+  '.ytimg.com',
   '.scdn.co',
 ]
 
@@ -100,6 +103,11 @@ async function browse(genre: string): Promise<BrowseRows> {
     tracks = await tidalPlaylistTracks(BROWSE_PLAYLISTS[key], 30)
   } catch {
     // Fall back to search if Tidal editorial playlist fails.
+  }
+  if (!tracks.length) {
+    try {
+      tracks = await xcloudMusicBrowse(key, 30)
+    } catch {}
   }
   if (!tracks.length) {
     tracks = await searchTracks(GENRE_QUERIES[key] || 'top hits', 30)
@@ -164,7 +172,7 @@ function pipeArtwork(url: URL, req: IncomingMessage, res: ServerResponse, redire
 
 function parseSourceParam(raw: string | null): MusicSource | undefined {
   const s = raw?.toLowerCase()
-  if (s === 'tidal' || s === 'monochrome' || s === 'soundcloud' || s === 'deezer' || s === 'jiosaavn') return s
+  if (s === 'tidal' || s === 'monochrome' || s === 'soundcloud' || s === 'deezer' || s === 'jiosaavn' || s === 'xcloud') return s
   return undefined
 }
 
@@ -218,11 +226,18 @@ async function proxyToX8Music(req: IncomingMessage, res: ServerResponse, fullUrl
 export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
   const { pathname, searchParams, search } = new URL(req.url ?? '/', 'http://localhost')
 
-  // Route search & playback through JioSaavn first (direct 320kbps MP4/AAC, no yt-dlp needed)
+  // Route search through Xcloud first (unless JioSaavn is explicitly selected), with JioSaavn backup
   if (pathname === '/api/music/search') {
     const q = (searchParams.get('q') ?? '').trim()
+    const provider = (searchParams.get('provider') ?? 'auto').toLowerCase()
     const limit = Math.min(30, Math.max(1, Number(searchParams.get('limit')) || 15))
     if (!q) return sendJson(res, 200, { items: [] })
+    if (provider === 'xcloud' || provider === 'auto') {
+      try {
+        const items = await xcloudMusicSearch(q, limit)
+        if (items.length > 0) return sendJson(res, 200, { items, source: 'xcloud' })
+      } catch {}
+    }
     try {
       const items = await jiosaavnSearch(q, limit)
       if (items.length > 0) return sendJson(res, 200, { items, source: 'jiosaavn' })

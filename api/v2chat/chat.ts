@@ -427,6 +427,13 @@ const SDK_FILES: Record<string, string> = {
   'LICENSE': 'text/plain; charset=utf-8',
 }
 
+export type ExternalAuthUser = {
+  username: string
+  displayName?: string
+  role: Role
+  banned?: boolean
+}
+
 export type ChatOptions = {
   moderationKey?: string
   owners?: string[]
@@ -436,6 +443,7 @@ export type ChatOptions = {
   hcaptchaSiteKey?: string
   hcaptchaSecretKey?: string
   hcaptchaHostname?: string
+  externalAuth?: (request: IncomingMessage) => ExternalAuthUser | null
 }
 
 export type ChatHandler = ((request: IncomingMessage, response: ServerResponse) => Promise<void>) & {
@@ -455,6 +463,7 @@ export function createChat(
     hcaptchaSiteKey,
     hcaptchaSecretKey,
     hcaptchaHostname,
+    externalAuth,
   }: ChatOptions = {},
 ) {
   const captcha = { hcaptchaSiteKey, hcaptchaSecretKey, hcaptchaHostname }
@@ -900,11 +909,43 @@ export function createChat(
   sweep.unref()
   const typingAt = new Map<number, number>()
 
+  const ssoByName = db.prepare(`
+    SELECT ${USER}, u.muted_until, u.banned FROM users u ${AVATAR}
+    WHERE lower(u.name) = lower(?)
+  `)
+  const syncSsoRole = db.prepare("UPDATE users SET role = ?, display_name = COALESCE(NULLIF(display_name, ''), ?) WHERE id = ?")
+
+  const resolveExternalUser = (request: IncomingMessage): Account | null => {
+    if (!externalAuth) return null
+    const ext = externalAuth(request)
+    if (!ext || ext.banned) return null
+    const cleanName = ext.username.trim().slice(0, 24)
+    if (!cleanName) return null
+    const wantRole: Role = owners.some((o) => o.toLowerCase() === cleanName.toLowerCase()) ? 'owner' : ext.role
+    let row = ssoByName.get(cleanName) as Row | undefined
+    if (!row) {
+      const dummyPassword = `sso:${randomBytes(24).toString('base64url')}`
+      const info = sql.createUser.run(cleanName, dummyPassword, Date.now(), wantRole)
+      const uid = Number(info.lastInsertRowid)
+      if (ext.displayName && ext.displayName !== cleanName) {
+        syncSsoRole.run(wantRole, ext.displayName.trim().slice(0, 32), uid)
+      }
+      row = ssoByName.get(cleanName) as Row | undefined
+    } else if (row.urole !== wantRole && wantRole === 'owner') {
+      syncSsoRole.run(wantRole, ext.displayName?.trim().slice(0, 32) || cleanName, Number(row.uid))
+      row = ssoByName.get(cleanName) as Row | undefined
+    }
+    if (!row || Number(row.banned)) return null
+    return { ...toUser(row), mutedUntil: Number(row.muted_until) }
+  }
+
   const currentUser = (request: IncomingMessage): Account | null => {
     const token = cookieToken(request)
-    if (!token) return null
-    const row = sql.sessionUser.get(sha256(token), Date.now())
-    return row ? { ...toUser(row), mutedUntil: Number(row.muted_until) } : null
+    if (token) {
+      const row = sql.sessionUser.get(sha256(token), Date.now())
+      if (row) return { ...toUser(row), mutedUntil: Number(row.muted_until) }
+    }
+    return resolveExternalUser(request)
   }
 
   const startSession = (request: IncomingMessage, response: ServerResponse, userId: number) => {

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getV3Settings } from './settings'
 
-type MusicSource = 'tidal' | 'monochrome' | 'soundcloud' | 'deezer' | 'audius' | 'openverse' | 'archive' | 'radio'
+type MusicSource = 'tidal' | 'monochrome' | 'soundcloud' | 'deezer' | 'jiosaavn' | 'xcloud' | 'audius' | 'openverse' | 'archive' | 'radio'
 
 export interface MusicTrack {
   id: string
@@ -79,7 +79,10 @@ export async function fetchMusicBrowse(
 }
 
 export async function fetchMusicSearch(query: string): Promise<MusicTrack[]> {
-  const res = await fetch(`/api/music/search?q=${encodeURIComponent(query)}`)
+  const provider = getV3Settings().musicProvider ?? 'auto'
+  const qs = new URLSearchParams({ q: query })
+  if (provider !== 'auto') qs.set('provider', provider)
+  const res = await fetch(`/api/music/search?${qs.toString()}`)
   if (!res.ok) throw new Error(`Music search failed (${res.status})`)
   const data = (await res.json()) as { items?: MusicTrack[] }
   return data.items ?? []

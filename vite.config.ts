@@ -66,6 +66,7 @@ export default defineConfig(({ mode }) => {
     'ROUTERA_',
     'ai_',
     'WEBBLOX_URL',
+    'XCLOUD_',
     'MUSIC_',
     'TIDAL_',
     'MONOCHROME_',

@@ -239,12 +239,13 @@ export function MusicView({ topBarHidden, query, onSearch }: {
           value={settings.musicProvider ?? 'auto'}
           onChange={(e) => updateV3Settings({ musicProvider: e.target.value as MusicProvider })}
         >
-          <option value="auto">Auto</option>
+          <option value="auto">Auto (Xcloud)</option>
+          <option value="xcloud">Xcloud</option>
+          <option value="jiosaavn">JioSaavn</option>
           <option value="youtube">YouTube</option>
           <option value="soundcloud">SoundCloud</option>
           <option value="apple">Apple Music</option>
           <option value="spotify">Spotify</option>
-          <option value="jiosaavn">JioSaavn</option>
         </select>
         {topBarHidden && <div className="mv-compact-search"><MusicSearch value={query} onChange={onSearch} /></div>}
         {view === 'lyrics' && !searching ? (
