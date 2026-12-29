@@ -106,7 +106,7 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
       canShowGreeting: false,
     })
 
-    const chatRes = await client.post('https://duckduckgo.com/duckchat/v1/chat', {
+    const chatRes = await client.post('https://duck.ai/duckchat/v1/chat', {
       body: requestBody,
       ja3: BROWSER_JA3,
       userAgent: BROWSER_UA,
@@ -118,8 +118,8 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
         'Accept-Language': 'en-US,en;q=0.9',
         'Cache-Control': 'no-cache',
         Pragma: 'no-cache',
-        Origin: 'https://duckduckgo.com',
-        Referer: 'https://duckduckgo.com/',
+        Origin: 'https://duck.ai',
+        Referer: 'https://duck.ai/',
         'X-Vqd-Hash-1': vqdHash,
         'x-duckai-continuation': 'resubmit-context',
         'x-duckai-consent-purposes': 'user-location,image-generation,web-search',

@@ -237,7 +237,12 @@ export function MusicView({ topBarHidden, query, onSearch }: {
           {libraryNotice && <p className="mv-note" role="status">{libraryNotice}</p>}
 
           {view === 'lyrics' && !searching && (
-            <MusicLyrics track={current} currentTime={store.currentTime} />
+            <MusicLyrics
+              track={current}
+              currentTime={store.currentTime}
+              playing={store.playing}
+              duration={store.duration}
+            />
           )}
 
           {showBrowse && featured.length > 0 && (

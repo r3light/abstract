@@ -1,10 +1,47 @@
 import { ExternalLink, Globe, Maximize2, Plus, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DynamoFrame } from './DynamoFrame'
 import { PowerFrame } from './PowerFrame'
 import { browserActions, useBrowserStore } from '../store/browser'
 import { useV3Settings } from '../store/settings'
 import './BrowserView.css'
+
+function getFaviconUrl(rawUrl: string): string | null {
+  if (!rawUrl) return null
+  try {
+    const u = new URL(rawUrl)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`
+  } catch {
+    return null
+  }
+}
+
+function TabFavicon({ url }: { url: string }) {
+  const faviconUrl = getFaviconUrl(url)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [faviconUrl])
+
+  if (!faviconUrl || failed) {
+    return <Globe size={14} className="bv__tab-icon" aria-hidden="true" />
+  }
+
+  return (
+    <img
+      src={faviconUrl}
+      alt=""
+      width={16}
+      height={16}
+      className="bv__tab-icon bv__tab-favicon"
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  )
+}
 
 export function BrowserView({ topBarHidden, visible }: { topBarHidden: boolean; visible: boolean }) {
   const settings = useV3Settings()
@@ -38,7 +75,7 @@ export function BrowserView({ topBarHidden, visible }: { topBarHidden: boolean; 
                 className={`bv__vtab ${on ? 'bv__vtab--active' : ''}`}
                 onClick={() => browserActions.select(tab.id)}
               >
-                <Globe size={14} className="bv__tab-icon" aria-hidden="true" />
+                <TabFavicon url={tab.url} />
                 <span className="bv__tab-title">{tab.title}</span>
                 <button
                   type="button"

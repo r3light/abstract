@@ -252,6 +252,7 @@ export interface SoundcloudAudioResult {
   file?: string
   mimeType: string
   source: 'soundcloud'
+  isPreview?: boolean
 }
 
 /** Resolves full-length playable audio from SoundCloud (progressive or assembled fMP4/MP3 HLS). */
@@ -315,10 +316,10 @@ export async function resolveSoundcloudAudio(opts: {
       if (!url) continue
 
       if (tc.format?.protocol === 'progressive') {
-        return { url, mimeType: tc.format.mime_type || 'audio/mpeg', source: 'soundcloud' }
+        return { url, mimeType: tc.format.mime_type || 'audio/mpeg', source: 'soundcloud', isPreview: isSnip }
       }
       const assembled = await assembleHlsToFile(track.id, url, tc.format?.mime_type || 'audio/mp4')
-      return { file: assembled.file, mimeType: assembled.mimeType, source: 'soundcloud' }
+      return { file: assembled.file, mimeType: assembled.mimeType, source: 'soundcloud', isPreview: isSnip }
     } catch {
       continue
     }

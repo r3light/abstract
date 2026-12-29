@@ -74,6 +74,14 @@
   flex: none;
 }
 
+.bv__tab-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .bv__tab-title {
   flex: 1;
   min-width: 0;

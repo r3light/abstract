@@ -42,7 +42,14 @@ export function PlayerDock({ queueOpen, onToggleQueue }: { queueOpen: boolean; o
               <TrackArt src={current.artwork} className="mv-dock__art" />
               <div className="mv-dock__meta">
                 <span className="mv-dock__title">{current.title}</span>
-                <span className="mv-dock__artist" role={store.playbackError ? 'status' : undefined}>{store.playbackError || current.artist}</span>
+                <span className="mv-dock__artist" role={store.playbackError ? 'status' : undefined}>
+                  {store.playbackError || current.artist}
+                  {!store.playbackError && store.streamPreview && (
+                    <span className="mv-preview-badge" title={`Playing 30s preview (${store.streamSource || 'preview'})`}>
+                      30s preview
+                    </span>
+                  )}
+                </span>
               </div>
               <button
                 type="button"
@@ -170,7 +177,10 @@ export function MiniPlayer({ onOpenMusic }: { onOpenMusic: () => void }) {
         <TrackArt src={current.artwork} className="mv-mini__art" />
         <div className="mv-mini__meta">
           <span className="mv-mini__title">{current.title}</span>
-          <span className="mv-mini__artist">{current.artist}</span>
+          <span className="mv-mini__artist">
+            {current.artist}
+            {store.streamPreview && <span className="mv-preview-badge">30s</span>}
+          </span>
         </div>
       </button>
       <button

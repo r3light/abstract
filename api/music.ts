@@ -245,6 +245,28 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
     }
   }
 
+  if (pathname === '/api/music/stream-info') {
+    const id = (searchParams.get('id') ?? '').trim()
+    if (!id) return sendJson(res, 400, { error: 'Missing track ID' })
+    try {
+      const resolved = await resolveMusicStream({
+        id,
+        source: parseSourceParam(searchParams.get('source')),
+        title: searchParams.get('title') ?? undefined,
+        artist: searchParams.get('artist') ?? undefined,
+        isrc: searchParams.get('isrc') ?? undefined,
+        duration: Number(searchParams.get('duration')) || undefined,
+        quality: searchParams.get('quality') ?? undefined,
+      })
+      return sendJson(res, 200, {
+        source: resolved.source,
+        isPreview: Boolean(resolved.isPreview),
+      })
+    } catch {
+      return sendJson(res, 200, { source: 'unknown', isPreview: false })
+    }
+  }
+
   if (pathname === '/api/music/stream') {
     const id = searchParams.get('id') ?? ''
     if (!id) return sendJson(res, 400, { error: 'Missing track ID' })
@@ -261,6 +283,8 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
 
     try {
       const resolved = await resolveMusicStream(params)
+      res.setHeader('X-Abstract-Stream-Source', resolved.source)
+      res.setHeader('X-Abstract-Preview', resolved.isPreview ? '1' : '0')
       if (resolved.file) {
         const outcome = await serveLocalAudioFile(req, res, resolved.file, resolved.mimeType)
         if (outcome === 'upstream-error') evictMusicStream(params)
@@ -284,9 +308,16 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
   if (pathname === '/api/music/lyrics') {
     const title = (searchParams.get('title') ?? '').trim()
     const artist = (searchParams.get('artist') ?? '').trim()
+    const album = (searchParams.get('album') ?? '').trim()
+    const duration = Math.round(Number(searchParams.get('duration')) || 0)
     if (!title) return sendJson(res, 400, { error: 'Missing track title' })
     try {
-      const qs = new URLSearchParams({ track_name: title, ...(artist ? { artist_name: artist } : {}) })
+      const qs = new URLSearchParams({
+        track_name: title,
+        ...(artist ? { artist_name: artist } : {}),
+        ...(album ? { album_name: album } : {}),
+        ...(duration > 0 ? { duration: String(duration) } : {}),
+      })
       let r = await fetch(`https://lrclib.net/api/get?${qs.toString()}`, {
         headers: { 'user-agent': 'AbstractV4/4.0 (https://github.com/Fracital/abstract)' },
         signal: AbortSignal.timeout(5000),
@@ -301,8 +332,12 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
           signal: AbortSignal.timeout(5000),
         })
         if (r.ok) {
-          const arr = (await r.json()) as Array<{ syncedLyrics?: string | null; plainLyrics?: string | null; instrumental?: boolean }>
-          data = arr.find((x) => x.syncedLyrics || x.plainLyrics) ?? arr[0] ?? null
+          const arr = (await r.json()) as Array<{ syncedLyrics?: string | null; plainLyrics?: string | null; instrumental?: boolean; duration?: number }>
+          data = arr.find((x) => x.syncedLyrics && (!duration || Math.abs((x.duration ?? duration) - duration) <= 5))
+            ?? arr.find((x) => x.syncedLyrics)
+            ?? arr.find((x) => x.plainLyrics)
+            ?? arr[0]
+            ?? null
         }
       }
       return sendJson(res, 200, {

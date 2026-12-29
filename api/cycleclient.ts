@@ -65,7 +65,7 @@ export function captureResponseCookies(headers: Record<string, unknown>) {
 export async function ensureSession(): Promise<void> {
   if (sessionReady) return
   const client = await getCycleTLS()
-  const res = await client.get('https://duckduckgo.com/', {
+  const res = await client.get('https://duck.ai/', {
     ja3: BROWSER_JA3,
     userAgent: BROWSER_UA,
     http2Fingerprint: CHROME_H2,

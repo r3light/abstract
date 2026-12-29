@@ -112,6 +112,8 @@ export interface PlayerState {
   playing: boolean
   loading: boolean
   playbackError: string
+  streamPreview: boolean
+  streamSource: string
   currentTime: number
   duration: number
   volume: number
@@ -148,6 +150,8 @@ let state: PlayerState = {
   playing: false,
   loading: false,
   playbackError: '',
+  streamPreview: false,
+  streamSource: '',
   currentTime: 0,
   duration: 0,
   volume: 0.85,
@@ -221,8 +225,23 @@ function loadCurrentTrack(autoPlay = true) {
     duration: track.duration || 0,
     loading: true,
     playbackError: '',
+    streamPreview: false,
+    streamSource: '',
     recent: nextRecent,
   })
+  const infoKey = trackKey(track)
+  const infoUrl = streamUrl(track).replace('/api/music/stream?', '/api/music/stream-info?')
+  void fetch(infoUrl)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info: { source?: string; isPreview?: boolean } | null) => {
+      const cur = state.queue[state.index]
+      if (!info || !cur || trackKey(cur) !== infoKey) return
+      patch({
+        streamSource: info.source ?? '',
+        streamPreview: Boolean(info.isPreview),
+      })
+    })
+    .catch(() => {})
   if (autoPlay) {
     void el.play().catch(() => patch({ playing: false, loading: false }))
   }
@@ -376,6 +395,7 @@ export const musicActions = {
 }
 
 export const getCurrentTrack = (s: PlayerState = state): MusicTrack | null => s.queue[s.index] ?? null
+export const getAudioCurrentTime = (): number => (audio ? audio.currentTime : state.currentTime)
 
 export function useMusicStore(): PlayerState {
   return useSyncExternalStore(

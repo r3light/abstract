@@ -4,6 +4,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import { pipeline } from 'node:stream/promises'
 import { resolveSoundcloudAudio } from './music-soundcloud.ts'
 import { resolveTidalMatch, tidalStreamTrack, type MusicSource } from './music-tidal.ts'
+import { resolveCherriYtdlpAudio } from './music-ytdlp.ts'
 
 export interface ResolvedStream {
   url?: string
@@ -11,6 +12,7 @@ export interface ResolvedStream {
   mimeType: string
   source: string
   quality?: string
+  isPreview?: boolean
 }
 
 interface ResolveParams {
@@ -74,7 +76,7 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
     const { data } = (await res.json()) as { data?: Array<{ preview?: string }> }
     const preview = data?.find((d) => d.preview)?.preview
     if (!preview) return null
-    return { url: preview, mimeType: 'audio/mpeg', source: 'deezer-preview' }
+    return { url: preview, mimeType: 'audio/mpeg', source: 'deezer-preview', isPreview: true }
   } catch {
     return null
   }
@@ -83,9 +85,10 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
 async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
   // Tier 1: Tidal HiFi / configured stream mirrors (when healthy or self-hosted via TIDAL_STREAM_BASES)
   const tidal = await tryTidalStream(p)
-  if (tidal) return tidal
+  if (tidal) return { ...tidal, isPreview: false }
 
-  // Tier 2: SoundCloud full-length AAC-160k fMP4 / progressive MP3
+  // Tier 2: SoundCloud api-v2 full-length AAC-160k fMP4 / progressive MP3
+  let scPreview: ResolvedStream | null = null
   try {
     const sc = await resolveSoundcloudAudio({
       trackId: p.source === 'soundcloud' ? p.id : undefined,
@@ -93,10 +96,20 @@ async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
       title: p.title,
       duration: p.duration,
     })
-    if (sc.file || sc.url) return sc
+    if (sc.file || sc.url) {
+      if (!sc.isPreview) return sc
+      scPreview = sc
+    }
   } catch {}
 
-  // Tier 3: Deezer preview fallback so playback still works even for obscure tracks
+  // Tier 3: cherri-v3 scdlp / ytm pipeline (SC_DLP_BASES service or local yt-dlp disk cache)
+  try {
+    const ytdlp = await resolveCherriYtdlpAudio(p.artist, p.title)
+    if (ytdlp && (ytdlp.file || ytdlp.url)) return ytdlp
+  } catch {}
+
+  // Tier 4: SoundCloud 30s snip or Deezer 30s preview fallback so playback still works
+  if (scPreview) return scPreview
   const preview = await tryDeezerPreview(p.artist, p.title)
   if (preview) return preview
 

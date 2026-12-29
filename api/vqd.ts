@@ -12,7 +12,7 @@ export async function handleVqd(_req: IncomingMessage, res: ServerResponse) {
     await ensureSession()
     const feVersion = await getFeVersion()
     const client = await getCycleTLS()
-    const r = await client.get('https://duckduckgo.com/duckchat/v1/status', {
+    const r = await client.get('https://duck.ai/duckchat/v1/status', {
       ja3: BROWSER_JA3,
       userAgent: BROWSER_UA,
       http2Fingerprint: CHROME_H2,
@@ -20,6 +20,8 @@ export async function handleVqd(_req: IncomingMessage, res: ServerResponse) {
         'x-vqd-accept': '1',
         'Cache-Control': 'no-store',
         Accept: '*/*',
+        Origin: 'https://duck.ai',
+        Referer: 'https://duck.ai/',
         Cookie: getCookieString(),
       },
     })

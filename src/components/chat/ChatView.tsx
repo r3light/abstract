@@ -11,11 +11,18 @@ import './shop.css'
 
 type Page = { kind: 'friends' | 'shop' } | { kind: 'direct' | 'channel'; id: string; title: string }
 
+const DEFAULT_CHANNELS: Channel[] = [
+  { id: 'general', name: 'general', topic: 'Hang out and chat with everyone', category: 'Chat' },
+  { id: 'off-topic', name: 'off-topic', topic: 'Memes, random thoughts, anything goes', category: 'Chat' },
+  { id: 'projects', name: 'projects', topic: 'Share what you are building', category: 'Community' },
+  { id: 'announcements', name: 'announcements', topic: 'Updates and news from staff', category: 'Community', locked: true },
+]
+
 export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; onAccount: () => void }) {
   const { user } = useAuthStore()
   const [page, setPage] = useState<Page>({ kind: 'friends' })
   const [contacts, setContacts] = useState<Contact[]>([])
-  const [channels, setChannels] = useState<Channel[]>([])
+  const [channels, setChannels] = useState<Channel[]>(DEFAULT_CHANNELS)
   const [rail, setRail] = useState(false)
   const [error, setError] = useState('')
   const [creatingCh, setCreatingCh] = useState(false)

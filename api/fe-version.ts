@@ -8,7 +8,7 @@ export async function getFeVersion(): Promise<string> {
   if (cachedFeVersion && Date.now() - cachedAt < CACHE_TTL) return cachedFeVersion
 
   try {
-    const res = await fetch('https://duckduckgo.com/', {
+    const res = await fetch('https://duck.ai/', {
       headers: { Accept: 'text/html', 'User-Agent': BROWSER_UA },
       signal: AbortSignal.timeout(10_000),
     })
