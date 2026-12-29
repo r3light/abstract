@@ -313,8 +313,8 @@ body,
 .topbar__pill,
 .topbar__icon,
 .topbar__reveal,
-.sidebar__orb,
-.sidebar__pill,
+.sidebar__orb:not(.sidebar__orb--active),
+.sidebar__pill:not(.sidebar__pill--active),
 .rbx__search,
 .rbx__icon-btn {
   border-color: var(--tint-border);
@@ -322,8 +322,12 @@ body,
   box-shadow: var(--elev-pill);
 }
 
+.sidebar__orb--active,
+.sidebar__pill--active {
+  box-shadow: var(--elev-pill);
+}
+
 .workspace-rail,
-.sm-shell,
 .adm__rail,
 .adm__main,
 .mv-side,
@@ -334,6 +338,26 @@ body,
   border-color: var(--tint-border);
   background: color-mix(in srgb, var(--tint-rail) 84%, transparent);
   box-shadow: var(--elev-panel);
+}
+
+/* Settings modal matches the live theme + background translucently */
+.sm-shell {
+  border-color: var(--tint-border);
+  background: color-mix(in srgb, var(--tint-surface) 58%, transparent);
+  backdrop-filter: blur(26px) saturate(1.25);
+  -webkit-backdrop-filter: blur(26px) saturate(1.25);
+  box-shadow: var(--elev-panel);
+}
+
+.sm-rail,
+.sm-sidebar {
+  background: color-mix(in srgb, var(--tint-rail) 42%, transparent);
+  border-color: var(--tint-border);
+}
+
+.sm-card {
+  background: color-mix(in srgb, var(--tint-surface) 44%, transparent);
+  border-color: var(--tint-border);
 }
 
 .sm-card,

@@ -94,9 +94,9 @@
 }
 
 .adm__nav--active {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 .adm__main {
@@ -159,8 +159,8 @@
 }
 
 .adm__seg button.active {
-  background: #f4f4f6;
-  color: #09090b;
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 
 .adm__search {
