@@ -1,9 +1,5 @@
 {
-  "tidalStreamBases": [
-    "https://tidal.xf8n.lol"
-  ],
   "musicApiBases": [
-    "https://tidal.xf8n.lol",
     "https://hifi.geeked.wtf",
     "https://eu-central.monochrome.tf",
     "https://us-west.monochrome.tf",

@@ -1,6 +1,7 @@
 import { ChevronUp, Gamepad2, Globe, ListMusic, Music2, Pause, Play, SkipBack, SkipForward, Sparkles } from 'lucide-react'
 import { type MouseEvent } from 'react'
 import { artUrl, formatTime, getCurrentTrack, musicActions, useMusicStore } from '../store/music'
+import { NotchLyrics } from './NotchLyrics'
 import type { NavId } from './Sidebar'
 import './NotchPanel.css'
 
@@ -34,9 +35,13 @@ function ShortcutIcon({ id }: { id: NavId }) {
 }
 
 export function NotchPanel({
+  showLyrics,
+  onToggleLyrics,
   onClose,
   onNavigate,
 }: {
+  showLyrics: boolean
+  onToggleLyrics: () => void
   onClose: () => void
   onNavigate: (page: NavId) => void
 }) {
@@ -85,6 +90,10 @@ export function NotchPanel({
         </div>
       </div>
 
+      {showLyrics ? (
+        <NotchLyrics track={activeTrack ?? displayTrack} />
+      ) : null}
+
       <div className="notch-island__progress-wrap">
         <div
           className="notch-island__bar"
@@ -107,10 +116,11 @@ export function NotchPanel({
       <div className="notch-island__controls">
         <button
           type="button"
-          className="notch-island__ctrl"
-          onClick={() => { onClose(); onNavigate('music') }}
-          aria-label="Open Music"
-          title="Open Music"
+          className={`notch-island__ctrl${showLyrics ? ' notch-island__ctrl--active' : ''}`}
+          onClick={onToggleLyrics}
+          aria-pressed={showLyrics}
+          aria-label={showLyrics ? 'Hide lyrics' : 'Show lyrics'}
+          title={showLyrics ? 'Hide lyrics' : 'Lyrics'}
         >
           <ListMusic size={18} strokeWidth={1.75} />
         </button>
@@ -160,24 +170,26 @@ export function NotchPanel({
         </button>
       </div>
 
-      <div className="notch-island__shortcuts">
-        <span className="notch-island__shortcuts-label">Shortcuts</span>
-        <div className="notch-island__shortcut-row">
-          {SHORTCUTS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="notch-island__shortcut"
-              onClick={() => { onClose(); onNavigate(item.id) }}
-            >
-              <span className="notch-island__shortcut-icon">
-                <ShortcutIcon id={item.id} />
-              </span>
-              <span className="notch-island__shortcut-label">{item.label}</span>
-            </button>
-          ))}
+      {!showLyrics && (
+        <div className="notch-island__shortcuts">
+          <span className="notch-island__shortcuts-label">Shortcuts</span>
+          <div className="notch-island__shortcut-row">
+            {SHORTCUTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="notch-island__shortcut"
+                onClick={() => { onClose(); onNavigate(item.id) }}
+              >
+                <span className="notch-island__shortcut-icon">
+                  <ShortcutIcon id={item.id} />
+                </span>
+                <span className="notch-island__shortcut-label">{item.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

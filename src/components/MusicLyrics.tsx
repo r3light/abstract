@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getAudioCurrentTime, musicActions, type MusicTrack } from '../store/music'
 import './MusicLyrics.css'
 
-interface LyricLine {
+export interface LyricLine {
   time: number
   text: string
 }
 
-interface LyricsPayload {
+export interface LyricsPayload {
   synced: string | null
   plain: string | null
   instrumental: boolean
@@ -17,7 +17,7 @@ const WORD_TAG_RE = /<\d{1,2}:\d{2}(?:\.\d{1,3})?>\s*/g
 const STAMP_RE = /\[(\d+):(\d+(?:\.\d+)?)\]/g
 const OFFSET_RE = /\[offset:\s*([+-]?\d+)\s*\]/i
 
-function parseLrc(lrc: string): LyricLine[] {
+export function parseLrc(lrc: string): LyricLine[] {
   const offsetMatch = OFFSET_RE.exec(lrc)
   const offsetSec = offsetMatch ? Number(offsetMatch[1]) / 1000 : 0
   const lines: LyricLine[] = []

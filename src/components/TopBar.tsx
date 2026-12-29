@@ -1,6 +1,5 @@
-import { ChevronDown, ChevronUp, Download, Maximize2, Pause, Play, RotateCw, Settings, SkipBack, SkipForward, User, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pause, Play, Settings, SkipBack, SkipForward, User } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { activityActions, useActivityStore } from '../store/activity'
 import { useAuthStore } from '../store/auth'
 import { getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { useV3Settings } from '../store/settings'
@@ -31,20 +30,22 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpen
 }) {
   const settings = useV3Settings()
   const auth = useAuthStore()
-  const { activeGame } = useActivityStore()
   const music = useMusicStore()
   const currentTrack = getCurrentTrack(music)
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
   const [notchOpen, setNotchOpen] = useState(false)
+  const [notchLyrics, setNotchLyrics] = useState(false)
   const notchRef = useRef<HTMLDivElement>(null)
-  const gameMode = Boolean(activeGame) && !browserMode && !musicSearch
-  const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch && !gameMode
-  const mode = hidden || browserMode || musicSearch || gameMode || musicMode ? 'hidden' : settings.widgetMode
+  const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch
+  const mode = hidden || browserMode || musicSearch || musicMode ? 'hidden' : settings.widgetMode
 
   useEffect(() => {
-    if (hidden || browserMode || musicSearch || gameMode) setNotchOpen(false)
-  }, [hidden, browserMode, musicSearch, gameMode])
+    if (hidden || browserMode || musicSearch) {
+      setNotchOpen(false)
+      setNotchLyrics(false)
+    }
+  }, [hidden, browserMode, musicSearch])
 
   useEffect(() => {
     if (!notchOpen) return
@@ -107,57 +108,20 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpen
         <div className="topbar__clock topbar__clock--url"><BrowserBar /></div>
       ) : musicSearch ? (
         <div className="topbar__clock topbar__clock--search"><MusicSearch {...musicSearch} /></div>
-      ) : gameMode && activeGame ? (
-        <div className="topbar__clock topbar__clock--game" role="toolbar" aria-label={`${activeGame.game.name} controls`}>
-          {activeGame.coverUrl && <img src={activeGame.coverUrl} alt="" className="topbar__game-art" />}
-          <span className="topbar__game-title">{activeGame.game.name}</span>
-          <span className="topbar__game-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="topbar__game-btn"
-            onClick={() => void activityActions.downloadGameHtml()}
-            aria-label="Download game HTML"
-            title="Download HTML"
-          >
-            <Download size={14} />
-          </button>
-          <button
-            type="button"
-            className="topbar__game-btn"
-            onClick={() => activityActions.reloadGame()}
-            aria-label="Refresh game"
-            title="Refresh"
-          >
-            <RotateCw size={14} />
-          </button>
-          <button
-            type="button"
-            className="topbar__game-btn"
-            onClick={() => activityActions.requestGameFullscreen()}
-            aria-label="Fullscreen game"
-            title="Fullscreen"
-          >
-            <Maximize2 size={14} />
-          </button>
-          <button
-            type="button"
-            className="topbar__game-btn topbar__game-btn--exit"
-            onClick={() => activityActions.stopGame()}
-            aria-label="Exit game"
-            title="Exit game"
-          >
-            <X size={14} />
-          </button>
-        </div>
       ) : musicMode && currentTrack ? (
         <div
           ref={notchRef}
-          className={`notch-island notch-island--music${notchOpen ? ' notch-island--open' : ''}`}
+          className={`notch-island notch-island--music${notchOpen ? ' notch-island--open' : ''}${notchOpen && notchLyrics ? ' notch-island--lyrics' : ''}`}
           role={notchOpen ? 'dialog' : 'region'}
           aria-label={`${currentTrack.title} player`}
         >
           {notchOpen ? (
-            <NotchPanel onClose={() => setNotchOpen(false)} onNavigate={onNavigate} />
+            <NotchPanel
+              showLyrics={notchLyrics}
+              onToggleLyrics={() => setNotchLyrics((v) => !v)}
+              onClose={() => { setNotchOpen(false); setNotchLyrics(false) }}
+              onNavigate={onNavigate}
+            />
           ) : (
             <div className="topbar__clock--music-inner">
               {currentTrack.artwork && <img src={currentTrack.artwork} alt="" className="topbar__game-art" />}
@@ -206,12 +170,17 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, onNavigate, onOpen
       ) : mode !== 'hidden' && (
         <div
           ref={notchRef}
-          className={`notch-island${notchOpen ? ' notch-island--open' : ''}`}
+          className={`notch-island${notchOpen ? ' notch-island--open' : ''}${notchOpen && notchLyrics ? ' notch-island--lyrics' : ''}`}
           role={notchOpen ? 'dialog' : undefined}
           aria-label={notchOpen ? 'Player and shortcuts' : undefined}
         >
           {notchOpen ? (
-            <NotchPanel onClose={() => setNotchOpen(false)} onNavigate={onNavigate} />
+            <NotchPanel
+              showLyrics={notchLyrics}
+              onToggleLyrics={() => setNotchLyrics((v) => !v)}
+              onClose={() => { setNotchOpen(false); setNotchLyrics(false) }}
+              onNavigate={onNavigate}
+            />
           ) : (
             <button
               type="button"
