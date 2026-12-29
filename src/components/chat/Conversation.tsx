@@ -247,9 +247,9 @@ export function Conversation({ user, direct, id, title, topic, locked, onAccount
   return <div className="chat-convo-layout">
     <div className="chat-conversation">
       <header className="chat-heading">
-        <div>
+        <div className="chat-heading-title">
           <h1><Icon size={18} />{title}</h1>
-          {topic && <small className="chat-topic">{topic}</small>}
+          {topic && <span className="chat-topic-inline">{topic}</span>}
         </div>
         <div className="chat-heading-actions">
           <button type="button" className="chat-tool" aria-label="Search messages" aria-pressed={searchOpen} title="Search messages" onClick={() => { setSearchOpen((v) => !v); setSearchQuery('') }}>
@@ -428,14 +428,50 @@ export function Conversation({ user, direct, id, title, topic, locked, onAccount
 
     {people && (
       <aside className="chat-members" aria-label="Members">
-        <h3>{direct ? 'People' : `Members — ${members.length}`}</h3>
-        {(direct ? (user ? [user, { id: 'peer', username: title }] : []) : members).map((m) => (
-          <div className="chat-member" key={m.id}>
-            <span className="chat-avatar">{(m.displayName || m.username).slice(0, 1).toUpperCase()}</span>
-            <span style={nameStyleFor(m)}>{m.displayName || m.username}</span>
-            {m.online && <span className="chat-dot chat-dot--on" aria-label="Online" />}
-          </div>
-        ))}
+        <h3>{direct ? 'People' : `Active now ${members.filter((m) => m.online).length || members.length}`}</h3>
+        {direct ? (
+          (user ? [user, { id: 'peer', username: title }] : []).map((m) => (
+            <div className="chat-member" key={m.id}>
+              <span className="chat-avatar">{(m.displayName || m.username).slice(0, 1).toUpperCase()}</span>
+              <span className="chat-member-meta">
+                <strong style={nameStyleFor(m)}>{m.displayName || m.username}</strong>
+                <small>@{m.username}</small>
+              </span>
+            </div>
+          ))
+        ) : (
+          <>
+            {members.some((m) => isStaffRole(m.role)) && (
+              <>
+                <span className="chat-member-group">Staff</span>
+                {members.filter((m) => isStaffRole(m.role)).map((m) => (
+                  <div className="chat-member" key={m.id}>
+                    <span className="chat-avatar">{(m.displayName || m.username).slice(0, 1).toUpperCase()}</span>
+                    <span className="chat-member-meta">
+                      <strong style={nameStyleFor(m)}>{m.displayName || m.username}</strong>
+                      <small>{m.customStatus || (m.role ? m.role[0].toUpperCase() + m.role.slice(1) : `@${m.username}`)}</small>
+                    </span>
+                    {m.online && <span className="chat-dot chat-dot--on" aria-label="Online" />}
+                  </div>
+                ))}
+              </>
+            )}
+            <span className="chat-member-group">Members</span>
+            {members.filter((m) => !isStaffRole(m.role)).map((m) => (
+              <div className="chat-member" key={m.id}>
+                <span className="chat-avatar">{(m.displayName || m.username).slice(0, 1).toUpperCase()}</span>
+                <span className="chat-member-meta">
+                  <strong style={nameStyleFor(m)}>{m.displayName || m.username}</strong>
+                  <small>{m.customStatus || `@${m.username}`}</small>
+                </span>
+                {m.online && <span className="chat-dot chat-dot--on" aria-label="Online" />}
+              </div>
+            ))}
+            {members.length === 0 && (
+              <p className="chat-rail-empty">{user ? 'Just you for now.' : 'Sign in to see members.'}</p>
+            )}
+          </>
+        )}
       </aside>
     )}
   </div>

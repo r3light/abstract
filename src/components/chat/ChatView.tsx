@@ -1,10 +1,11 @@
-import { AtSign, Hash, Inbox, Lock, Menu, Plus, ShoppingBag, Users, X } from 'lucide-react'
+import { AtSign, Hash, Inbox, Lock, Menu, Plus, Search, ShoppingBag, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { authActions, useAuthStore } from '../../store/auth'
 import { chatApi, ChatError, isStaffRole, type Channel, type Contact } from './api'
 import { ChatShop } from './ChatShop'
 import { Conversation } from './Conversation'
 import { Friends } from './Friends'
+import { ProfilePopover } from './ProfilePopover'
 import { findItem, shopActions, useShopStore, type ShopItem } from './shopData'
 import './chat.css'
 import './shop.css'
@@ -24,6 +25,8 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
   const [contacts, setContacts] = useState<Contact[]>([])
   const [channels, setChannels] = useState<Channel[]>(DEFAULT_CHANNELS)
   const [rail, setRail] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [railQuery, setRailQuery] = useState('')
   const [error, setError] = useState('')
   const [creatingCh, setCreatingCh] = useState(false)
   const [newChName, setNewChName] = useState('')
@@ -81,14 +84,16 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
   }, [user, refresh])
 
   const groupedChannels = useMemo(() => {
+    const q = railQuery.trim().toLowerCase()
+    const filtered = q ? channels.filter((c) => c.name.toLowerCase().includes(q) || (c.topic ?? '').toLowerCase().includes(q)) : channels
     const groups = new Map<string, Channel[]>()
-    for (const c of channels) {
+    for (const c of filtered) {
       const cat = c.category || 'Chat'
       if (!groups.has(cat)) groups.set(cat, [])
       groups.get(cat)!.push(c)
     }
     return [...groups.entries()]
-  }, [channels])
+  }, [channels, railQuery])
 
   async function createChannel(e: FormEvent) {
     e.preventDefault()
@@ -124,7 +129,7 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
       </nav>
       <aside className="chat-rail" aria-label={inbox ? 'Direct messages' : 'Channels'}>
         <header>
-          <h2>{inbox ? 'Direct messages' : 'Abstract'}</h2>
+          <h2>{inbox ? 'Chat' : 'Chat'}</h2>
           <div className="sm-inline">
             {!inbox && isStaffRole(user?.role) && (
               <button className="chat-tool" aria-label="Create channel" title="Create channel" onClick={() => setCreatingCh((v) => !v)}>
@@ -134,6 +139,16 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
             <button className="chat-tool chat-mobile" aria-label="Close chat navigation" onClick={() => setRail(false)}><X size={17} /></button>
           </div>
         </header>
+        <div className="chat-rail-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            value={railQuery}
+            onChange={(e) => setRailQuery(e.target.value)}
+            placeholder="Search"
+            aria-label="Search channels and conversations"
+          />
+          <kbd>⌘F</kbd>
+        </div>
         {creatingCh && !inbox && (
           <form className="chat-new-ch" onSubmit={createChannel}>
             <input className="sm-field" placeholder="channel-name" value={newChName} maxLength={32} onChange={(e) => setNewChName(e.target.value)} />
@@ -168,7 +183,17 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
           )}
         </nav>
         <div className="chat-rail-footer">
-          <button className="chat-profile" onClick={onAccount}>
+          {profileOpen && (
+            <ProfilePopover
+              user={user}
+              coins={shop.coins}
+              equipped={shop.equipped}
+              onClose={() => setProfileOpen(false)}
+              onEditProfile={onAccount}
+              onOpenShop={() => open({ kind: 'shop' })}
+            />
+          )}
+          <button className="chat-profile" onClick={() => setProfileOpen((v) => !v)} aria-expanded={profileOpen}>
             <span className={`shop-avatar-wrap ${myDec ? `shop-dec--${myDec.value}` : ''}`}>
               <span className="chat-avatar">{(user?.displayName || user?.username || 'G').slice(0, 1).toUpperCase()}</span>
             </span>
@@ -176,7 +201,7 @@ export function ChatView({ topBarHidden, onAccount }: { topBarHidden: boolean; o
               <strong style={myCol ? (myCol.gradient ? { backgroundImage: myCol.gradient, WebkitBackgroundClip: 'text', color: 'transparent' } : { color: myCol.value }) : undefined}>
                 {user?.displayName || user?.username || 'Guest'}
               </strong>
-              <small>{user ? (myTags.length ? myTags.map((t) => t.value).join(' · ') : `${shop.coins.toLocaleString()} coins`) : 'Sign in'}</small>
+              <small>{user ? (myTags.length ? myTags.map((t) => t.value).join(' · ') : `@${user.username}`) : 'Sign in'}</small>
             </span>
           </button>
         </div>
