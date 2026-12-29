@@ -3,6 +3,7 @@ import { createReadStream, promises as fsp } from 'node:fs'
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream/promises'
 import { resolveJioSaavnStream } from './music-jiosaavn.ts'
+import { resolveMusicApiStream } from './music-rubiks.ts'
 import { resolveSoundcloudAudio } from './music-soundcloud.ts'
 import { resolveTidalMatch, tidalStreamTrack, type MusicSource } from './music-tidal.ts'
 import { resolveCherriYtdlpAudio } from './music-ytdlp.ts'
@@ -19,6 +20,7 @@ export interface ResolvedStream {
 interface ResolveParams {
   id: string
   source?: MusicSource
+  provider?: string
   title?: string
   artist?: string
   isrc?: string
@@ -98,7 +100,27 @@ async function tryDeezerPreview(artist?: string, title?: string): Promise<Resolv
 }
 
 async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
-  // JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN
+  const provider = (p.provider ?? 'auto').toLowerCase()
+
+  if (provider !== 'jiosaavn') {
+    // Tier 1: Rubiks-Head/MusicAPI (auto or specific provider: youtube/soundcloud/apple/spotify)
+    try {
+      const apiStream = await resolveMusicApiStream({
+        id: p.id,
+        source: p.source,
+        provider,
+        title: p.title,
+        artist: p.artist,
+        duration: p.duration,
+      })
+      if (apiStream?.url) return apiStream
+    } catch {}
+    if (provider !== 'auto') {
+      throw new Error(`No playable ${provider} stream found via MusicAPI`)
+    }
+  }
+
+  // JioSaavn full-length 320kbps/160kbps MP4/AAC direct CDN (explicit or auto backup)
   const saavn = await resolveJioSaavnStream({
     id: p.source === 'jiosaavn' ? p.id : undefined,
     title: p.title,
@@ -110,11 +132,11 @@ async function resolveUncached(p: ResolveParams): Promise<ResolvedStream> {
     return saavn
   }
 
-  throw new Error('No playable JioSaavn stream found for this track')
+  throw new Error('No playable audio stream found for this track')
 }
 
 export async function resolveMusicStream(params: ResolveParams): Promise<ResolvedStream> {
-  const key = `${params.source ?? 'tidal'}:${params.id}:${params.quality ?? 'HIGH'}`
+  const key = `${params.provider ?? 'auto'}:${params.source ?? 'tidal'}:${params.id}:${params.quality ?? 'HIGH'}`
   const hit = streamCache.get(key)
   if (hit && Date.now() - hit.at < STREAM_CACHE_TTL_MS) {
     if (!hit.value.file || (await fsp.stat(hit.value.file).then((s) => s.size > 0, () => false))) {
@@ -139,7 +161,7 @@ export async function resolveMusicStream(params: ResolveParams): Promise<Resolve
 }
 
 export function evictMusicStream(params: ResolveParams): void {
-  streamCache.delete(`${params.source ?? 'tidal'}:${params.id}:${params.quality ?? 'HIGH'}`)
+  streamCache.delete(`${params.provider ?? 'auto'}:${params.source ?? 'tidal'}:${params.id}:${params.quality ?? 'HIGH'}`)
 }
 
 function parseRange(raw: string | undefined): { start: number; end: number | null } | 'unsupported' | null {

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { getV3Settings } from './settings'
 
 type MusicSource = 'tidal' | 'monochrome' | 'soundcloud' | 'deezer' | 'audius' | 'openverse' | 'archive' | 'radio'
 
@@ -50,6 +51,8 @@ const streamUrl = (t: MusicTrack) => {
   })
   if (t.isrc) params.set('isrc', t.isrc)
   if (t.duration) params.set('duration', String(t.duration))
+  const provider = getV3Settings().musicProvider
+  if (provider && provider !== 'auto') params.set('provider', provider)
   return `/api/music/stream?${params.toString()}`
 }
 

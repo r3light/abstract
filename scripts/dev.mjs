@@ -106,6 +106,19 @@ try {
     }
   }
 
+  // Auto-start Rubiks-Head/MusicAPI when built locally.
+  const musicApiDir = path.join(root, 'services/musicapi')
+  if (existsSync(path.join(musicApiDir, 'server.ts')) && existsSync(path.join(musicApiDir, '.Out'))) {
+    const musicApiPort = process.env.MUSICAPI_PORT ?? '9981'
+    process.env.MUSICAPI_URL ??= `http://127.0.0.1:${musicApiPort}`
+    const musicApi = launch('node', ['server.ts'], {
+      cwd: musicApiDir,
+      env: { ...process.env },
+    })
+    musicApi.once('error', (err) => console.warn(`MusicAPI failed to start: ${err.message}`))
+    console.log(`MusicAPI starting at ${process.env.MUSICAPI_URL}`)
+  }
+
   vite.printUrls()
 } catch (error) {
   console.error(`Development startup failed: ${error.message}`)

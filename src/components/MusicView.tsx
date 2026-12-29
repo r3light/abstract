@@ -18,6 +18,7 @@ import {
 import { MusicLyrics } from './MusicLyrics'
 import { EqBars, PlayerDock, TrackArt } from './MusicPlayerBar'
 import { MusicSearch } from './MusicSearch'
+import { updateV3Settings, useV3Settings, type MusicProvider } from '../store/settings'
 import './MusicView.css'
 
 export { MiniPlayer } from './MusicPlayerBar'
@@ -47,6 +48,7 @@ export function MusicView({ topBarHidden, query, onSearch }: {
   const [newName, setNewName] = useState('')
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [libraryStatus, setLibraryStatus] = useState<MusicLibraryStatus | null>(null)
+  const settings = useV3Settings()
   const nameRef = useRef<HTMLInputElement>(null)
   const libraryId = useId()
   const term = query.trim()
@@ -231,6 +233,19 @@ export function MusicView({ topBarHidden, query, onSearch }: {
       </aside>
 
       <div className="mv-main">
+        <select
+          className="mv-source-select"
+          aria-label="Music source"
+          value={settings.musicProvider ?? 'auto'}
+          onChange={(e) => updateV3Settings({ musicProvider: e.target.value as MusicProvider })}
+        >
+          <option value="auto">Auto</option>
+          <option value="youtube">YouTube</option>
+          <option value="soundcloud">SoundCloud</option>
+          <option value="apple">Apple Music</option>
+          <option value="spotify">Spotify</option>
+          <option value="jiosaavn">JioSaavn</option>
+        </select>
         {topBarHidden && <div className="mv-compact-search"><MusicSearch value={query} onChange={onSearch} /></div>}
         {view === 'lyrics' && !searching ? (
           <div className="mv-scroll mv-scroll--lyrics">

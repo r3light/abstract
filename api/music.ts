@@ -346,6 +346,7 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
     const params = {
       id,
       source: parseSourceParam(searchParams.get('source')),
+      provider: searchParams.get('provider') ?? undefined,
       title: searchParams.get('title') ?? undefined,
       artist: searchParams.get('artist') ?? undefined,
       isrc: searchParams.get('isrc') ?? undefined,

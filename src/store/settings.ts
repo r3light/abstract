@@ -7,6 +7,7 @@ export type AccentId = 'default' | 'slate' | 'ember' | 'moss' | 'rose' | 'violet
 export type FontId = 'lexend' | 'inter' | 'mono' | 'system'
 export type UiScale = 'compact' | 'default' | 'large'
 export type LaunchMode = 'off' | 'about:blank' | 'blob'
+export type MusicProvider = 'auto' | 'youtube' | 'soundcloud' | 'apple' | 'spotify' | 'jiosaavn'
 export type ProxyEngine = 'powermouse' | 'dynamo'
 export type DynamoTransport = 'conduit' | 'auto'
 export type DynamoCodec = 'xor' | 'plain'
@@ -71,6 +72,7 @@ export type V3Settings = {
   lowPowerMode: boolean
   statsForNerds: boolean
   robloxLaunchMode: 'abstractblox' | 'roblox'
+  musicProvider: MusicProvider
   // Cloaking
   tabCloak: TabCloak
   cloakTitle: string
@@ -152,6 +154,7 @@ const DEFAULTS: V3Settings = {
   lowPowerMode: false,
   statsForNerds: false,
   robloxLaunchMode: 'abstractblox',
+  musicProvider: 'auto',
   tabCloak: 'custom',
   cloakTitle: '',
   cloakIcon: '',

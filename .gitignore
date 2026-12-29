@@ -14,3 +14,6 @@ backend/target
 v2/
 services/webblox/vendor/
 services/webblox/node_modules/
+services/musicapi/node_modules/
+services/musicapi/.Out/
+services/musicapi/config.toml
