@@ -1,4 +1,4 @@
-import { ArrowLeft, Maximize2, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { launchLuminGame, loadLuminCover, loadLuminGames, type LuminGame, type LuminPage } from '../lib/lumin'
 import { activityActions, useActivityStore } from '../store/activity'
@@ -20,7 +20,7 @@ function saveList(key: string, games: LuminGame[]) {
 }
 
 export function GamesView({ topBarHidden }: { topBarHidden: boolean }) {
-  const { activeGame: playing } = useActivityStore()
+  const { activeGame: playing, gameReloadKey } = useActivityStore()
   const [catalog, setCatalog] = useState<LuminPage | null>(null)
   const [loading, setLoading] = useState(true)
   const [catalogError, setCatalogError] = useState(false)
@@ -136,15 +136,30 @@ export function GamesView({ topBarHidden }: { topBarHidden: boolean }) {
   const error = filter === 'All' && catalogError
   const compact = topBarHidden ? ' gv--compact' : ''
 
+  useEffect(() => {
+    if (!playing) {
+      activityActions.setGameFullscreenHandler(null)
+      return
+    }
+    activityActions.setGameFullscreenHandler(() => {
+      void playerRef.current?.requestFullscreen?.().catch(() => {})
+    })
+    return () => activityActions.setGameFullscreenHandler(null)
+  }, [playing])
+
   if (playing) return (
     <section className={`gv-player${compact}`} aria-label={playing.game.name}>
-      <div className="gv-player__bar">
-        <button type="button" className="gv-pill" onClick={() => activityActions.stopGame()}><ArrowLeft size={16} /> Back</button>
-        <span className="gv-player__title">{playing.game.name}</span>
-        <button type="button" className="gv-pill" onClick={() => void playerRef.current?.requestFullscreen?.().catch(() => {})}><Maximize2 size={16} /> Fullscreen</button>
-      </div>
-      <div className="gv-player__wrap" ref={playerRef}>
-        <iframe className="gv-player__frame" src={playing.url} title={playing.game.name} sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms" allow="autoplay; fullscreen; gamepad" />
+      <div className="gv-player__card">
+        <div className="gv-player__wrap" ref={playerRef}>
+          <iframe
+            key={gameReloadKey}
+            className="gv-player__frame"
+            src={playing.url}
+            title={playing.game.name}
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms"
+            allow="autoplay; fullscreen; gamepad"
+          />
+        </div>
       </div>
     </section>
   )

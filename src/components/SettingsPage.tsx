@@ -9,7 +9,8 @@ import {
   SlidersHorizontal,
   Shield,
   User,
-  ArrowLeft,
+  Search,
+  X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
@@ -87,6 +88,7 @@ export function SettingsPage({
 }) {
   const s = useV3Settings()
   const [tab, setTab] = useState<SettingsTab>(initialTab)
+  const [tabQuery, setTabQuery] = useState('')
   const [recordingPanic, setRecordingPanic] = useState(false)
 
   useEffect(() => setTab(initialTab), [initialTab])
@@ -125,17 +127,57 @@ export function SettingsPage({
     window.location.replace(s.panicUrl || 'https://www.google.com')
   }
 
+  const filteredTabs = tabQuery.trim()
+    ? TABS.filter((t) => t.label.toLowerCase().includes(tabQuery.trim().toLowerCase()))
+    : TABS
+
   return (
-    <div className="sp">
-      <div className="sp__main">
-        <header className="sp__head">
-          <button type="button" className="sp__back" onClick={onClose} aria-label="Close settings">
-            <ArrowLeft size={16} />
-          </button>
-          <h1>{TABS.find((t) => t.id === tab)?.label}</h1>
-        </header>
-        {/* Scrollable bento workspace */}
-        <div className="sm-stage">
+    <div
+      className="sp-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="sp" role="dialog" aria-modal="true" aria-label="Settings">
+        <aside className="sp__tabs" role="tablist" aria-label="Settings sections">
+          <div className="sp__brand">Settings</div>
+          <label className="sp__search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              type="search"
+              value={tabQuery}
+              onChange={(e) => setTabQuery(e.target.value)}
+              placeholder="Search settings"
+              aria-label="Search settings"
+            />
+          </label>
+          <div className="sp__tab-list">
+            {filteredTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`sp__tab ${tab === t.id ? 'sp__tab--active' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <div className="sp__main">
+          <header className="sp__head">
+            <h1>{TABS.find((t) => t.id === tab)?.label}</h1>
+            <button type="button" className="sp__close" onClick={onClose} aria-label="Close settings">
+              <X size={16} />
+            </button>
+          </header>
+          {/* Scrollable settings workspace */}
+          <div className="sm-stage">
           {tab === 'account' && (
             <section className="sm-card">
               <h2 className="sm-card__title">Accounts</h2>
@@ -583,12 +625,12 @@ export function SettingsPage({
                 <span className="sm-card__desc">Wisp, Epoxy & Scramjet</span>
               </div>
               <div className="sm-card">
-                <span className="sm-card__title">x8rr / cherri-v3</span>
-                <a href="https://github.com/x8rr/cherri-v3" target="_blank" rel="noopener noreferrer">Music API, chat shop & cosmetics</a>
+                <span className="sm-card__title">x8rr / music</span>
+                <a href="https://github.com/x8rr/music" target="_blank" rel="noopener noreferrer">Tidal + YouTube Music streaming backend</a>
               </div>
               <div className="sm-card">
-                <span className="sm-card__title">Stoat for Web</span>
-                <a href="https://github.com/stoatchat/for-web" target="_blank" rel="noopener noreferrer">Chat layout reference</a>
+                <span className="sm-card__title">x8rr / cherri-v3</span>
+                <a href="https://github.com/x8rr/cherri-v3" target="_blank" rel="noopener noreferrer">Music API reference</a>
               </div>
               <div className="sm-card">
                 <span className="sm-card__title">x8rr / goose.ai</span>
@@ -612,24 +654,9 @@ export function SettingsPage({
               </a>
             </div>
           )}
+          </div>
         </div>
       </div>
-
-      <aside className="sp__tabs" role="tablist" aria-label="Settings sections">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`sp__tab ${tab === t.id ? 'sp__tab--active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </aside>
     </div>
   )
 }

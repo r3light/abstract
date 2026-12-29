@@ -83,16 +83,11 @@ export default function App() {
               <BrowserView topBarHidden={topBarHidden} visible={browserVisible} />
             </div>
           )}
-          {modalTab ? (
-            <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />
-          ) : (
-            <>
-              {active === 'home' && <HomePage onBrowse={openInBrowser} />}
-              {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
-              {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
-              {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
-            </>
-          )}
+          {active === 'home' && <HomePage onBrowse={openInBrowser} />}
+          {active === 'games' && <GamesView topBarHidden={topBarHidden} />}
+          {active === 'music' && <MusicView topBarHidden={topBarHidden} query={musicQuery} onSearch={setMusicQuery} />}
+          {active === 'ai' && <DuckAiView topBarHidden={topBarHidden} />}
+          {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
         </Suspense>
       </main>
       {active !== 'music' && settings.musicPlayer && (

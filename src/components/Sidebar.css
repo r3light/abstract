@@ -19,14 +19,16 @@
   pointer-events: auto;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--outline-variant);
   border-radius: 999px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--modal-bg) 82%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 0.22s var(--ease), color 0.22s var(--ease), transform 0.35s var(--spring);
+  transition: background 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), transform 180ms var(--ease);
 }
 
 .sidebar__orb:hover,
@@ -59,25 +61,28 @@
 .sidebar__pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 42px;
-  padding: 0 18px 0 15px;
-  border: none;
+  gap: 9px;
+  height: 38px;
+  padding: 0 15px 0 13px;
+  border: 1px solid var(--outline-variant);
   border-radius: 999px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--modal-bg) 88%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 450;
   letter-spacing: -0.01em;
   cursor: pointer;
   opacity: 0;
-  transform: translateY(-8px) scale(0.96);
+  transform: translateY(-6px) scale(0.97);
   transition:
-    opacity 0.2s var(--ease),
-    transform 0.3s var(--spring),
-    background 0.2s var(--ease),
-    color 0.2s var(--ease);
+    opacity 160ms var(--ease),
+    transform 220ms var(--ease),
+    background 160ms var(--ease),
+    border-color 160ms var(--ease),
+    color 160ms var(--ease);
 }
 
 .sidebar--open .sidebar__pill {
@@ -87,13 +92,13 @@
 
 .sidebar__pill:hover {
   background: var(--surface-hover);
+  border-color: rgba(255, 255, 255, 0.16);
   color: var(--text);
-  transform: translateX(4px) scale(1) !important;
   transition-delay: 0ms !important;
 }
 
 .sidebar__pill:active {
-  transform: translateX(4px) scale(0.96) !important;
+  transform: scale(0.96) !important;
 }
 
 .sidebar__pill--active {

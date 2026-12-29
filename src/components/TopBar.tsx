@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronUp, Settings, User } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, RotateCw, Settings, User, X } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
+import { activityActions, useActivityStore } from '../store/activity'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
 import { MusicSearch } from './MusicSearch'
@@ -23,9 +24,11 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
   musicSearch?: ComponentProps<typeof MusicSearch>
 }) {
   const settings = useV3Settings()
+  const { activeGame } = useActivityStore()
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
-  const mode = hidden || browserMode || musicSearch ? 'hidden' : settings.widgetMode
+  const gameMode = Boolean(activeGame) && !browserMode && !musicSearch
+  const mode = hidden || browserMode || musicSearch || gameMode ? 'hidden' : settings.widgetMode
 
   useEffect(() => {
     if (mode === 'hidden' || mode === 'status') return
@@ -70,6 +73,48 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
         <div className="topbar__clock topbar__clock--url"><BrowserBar /></div>
       ) : musicSearch ? (
         <div className="topbar__clock topbar__clock--search"><MusicSearch {...musicSearch} /></div>
+      ) : gameMode && activeGame ? (
+        <div className="topbar__clock topbar__clock--game" role="toolbar" aria-label={`${activeGame.game.name} controls`}>
+          {activeGame.coverUrl && <img src={activeGame.coverUrl} alt="" className="topbar__game-art" />}
+          <span className="topbar__game-title">{activeGame.game.name}</span>
+          <span className="topbar__game-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="topbar__game-btn"
+            onClick={() => void activityActions.downloadGameHtml()}
+            aria-label="Download game HTML"
+            title="Download HTML"
+          >
+            <Download size={14} />
+          </button>
+          <button
+            type="button"
+            className="topbar__game-btn"
+            onClick={() => activityActions.reloadGame()}
+            aria-label="Refresh game"
+            title="Refresh"
+          >
+            <RotateCw size={14} />
+          </button>
+          <button
+            type="button"
+            className="topbar__game-btn"
+            onClick={() => activityActions.requestGameFullscreen()}
+            aria-label="Fullscreen game"
+            title="Fullscreen"
+          >
+            <Maximize2 size={14} />
+          </button>
+          <button
+            type="button"
+            className="topbar__game-btn topbar__game-btn--exit"
+            onClick={() => activityActions.stopGame()}
+            aria-label="Exit game"
+            title="Exit game"
+          >
+            <X size={14} />
+          </button>
+        </div>
       ) : mode !== 'hidden' && (
         <button type="button" className="topbar__clock topbar__clock-inner" onClick={() => onOpenModal('general')} title="Customize widget in Settings">
           <span className={`topbar__time${mode === 'quotes' ? ' topbar__quote' : ''}`} key={mode === 'quotes' ? quoteIndex : mode}>{label}</span>

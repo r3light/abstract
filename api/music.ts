@@ -167,8 +167,93 @@ function parseSourceParam(raw: string | null): MusicSource | undefined {
   return undefined
 }
 
+const X8_MUSIC_BASE = (process.env.X8_MUSIC_URL || 'http://127.0.0.1:2010').replace(/\/+$/, '')
+let x8DownUntil = 0
+
+async function proxyToX8Music(req: IncomingMessage, res: ServerResponse, fullUrl: string): Promise<boolean> {
+  if (Date.now() < x8DownUntil) return false
+  try {
+    const upstream = await fetch(`${X8_MUSIC_BASE}${fullUrl}`, {
+      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers: {
+        ...(req.headers.range ? { range: String(req.headers.range) } : {}),
+        ...(req.headers.accept ? { accept: String(req.headers.accept) } : {}),
+      },
+      signal: AbortSignal.timeout(fullUrl.startsWith('/api/music/stream') ? 45_000 : 12_000),
+    })
+    if (!upstream.ok && upstream.status !== 206 && upstream.status !== 416) {
+      await upstream.body?.cancel().catch(() => {})
+      return false
+    }
+    const headers: Record<string, string> = { 'Cache-Control': 'no-store' }
+    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+      const v = upstream.headers.get(h)
+      if (v) headers[h] = v
+    }
+    if (fullUrl.startsWith('/api/music/stream')) {
+      headers['X-Abstract-Stream-Source'] = 'x8rr-music'
+      headers['X-Abstract-Preview'] = '0'
+    }
+    res.writeHead(upstream.status, headers)
+    if (req.method === 'HEAD' || !upstream.body) {
+      res.end()
+      return true
+    }
+    const reader = upstream.body.getReader()
+    res.once('close', () => { void reader.cancel().catch(() => {}) })
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!res.destroyed && value?.byteLength) res.write(value)
+    }
+    if (!res.destroyed) res.end()
+    return true
+  } catch {
+    x8DownUntil = Date.now() + 10_000
+    return false
+  }
+}
+
 export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
-  const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+  const { pathname, searchParams, search } = new URL(req.url ?? '/', 'http://localhost')
+
+  // Forward playback, search, browse, artwork, album & artist routes straight to x8rr/music when running
+  if (
+    pathname !== '/api/music/lyrics' &&
+    pathname !== '/api/music/library' &&
+    pathname !== '/api/music/stream-info' &&
+    pathname !== '/api/music/browse' &&
+    (await proxyToX8Music(req, res, `${pathname}${search}`))
+  ) {
+    return
+  }
+
+  if (pathname === '/api/music/stream-info') {
+    const id = (searchParams.get('id') ?? '').trim()
+    if (!id) return sendJson(res, 400, { error: 'Missing track ID' })
+    if (Date.now() >= x8DownUntil) {
+      const ok = await fetch(`${X8_MUSIC_BASE}/api/music/source`, { signal: AbortSignal.timeout(1500) })
+        .then((r) => r.ok, () => false)
+      if (ok) return sendJson(res, 200, { source: 'x8rr-music', isPreview: false })
+    }
+    try {
+      const resolved = await resolveMusicStream({
+        id,
+        source: parseSourceParam(searchParams.get('source')),
+        title: searchParams.get('title') ?? undefined,
+        artist: searchParams.get('artist') ?? undefined,
+        isrc: searchParams.get('isrc') ?? undefined,
+        duration: Number(searchParams.get('duration')) || undefined,
+        quality: searchParams.get('quality') ?? undefined,
+      })
+      return sendJson(res, 200, {
+        source: resolved.source,
+        isPreview: Boolean(resolved.isPreview),
+      })
+    } catch {
+      return sendJson(res, 200, { source: 'unknown', isPreview: false })
+    }
+  }
 
   if (pathname === '/api/music/library' || pathname === '/api/music/source') {
     const local = await musicLibraryStatus()
@@ -242,28 +327,6 @@ export async function handleMusic(req: IncomingMessage, res: ServerResponse) {
         error: 'Could not resolve audio stream',
         detail: err instanceof Error ? err.message : String(err),
       })
-    }
-  }
-
-  if (pathname === '/api/music/stream-info') {
-    const id = (searchParams.get('id') ?? '').trim()
-    if (!id) return sendJson(res, 400, { error: 'Missing track ID' })
-    try {
-      const resolved = await resolveMusicStream({
-        id,
-        source: parseSourceParam(searchParams.get('source')),
-        title: searchParams.get('title') ?? undefined,
-        artist: searchParams.get('artist') ?? undefined,
-        isrc: searchParams.get('isrc') ?? undefined,
-        duration: Number(searchParams.get('duration')) || undefined,
-        quality: searchParams.get('quality') ?? undefined,
-      })
-      return sendJson(res, 200, {
-        source: resolved.source,
-        isPreview: Boolean(resolved.isPreview),
-      })
-    } catch {
-      return sendJson(res, 200, { source: 'unknown', isPreview: false })
     }
   }
 

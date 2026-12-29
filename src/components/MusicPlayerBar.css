@@ -41,9 +41,13 @@
   grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.5fr) minmax(150px, 1fr);
   align-items: center;
   gap: 16px;
-  padding: 12px 18px;
-  border-radius: 26px;
-  background: var(--surface);
+  padding: 10px 16px;
+  border-radius: var(--shape-large);
+  border: 1px solid var(--outline-variant);
+  background: color-mix(in srgb, var(--modal-bg) 86%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
 }
 
 .mv-dock__track {

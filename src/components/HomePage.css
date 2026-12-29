@@ -24,24 +24,27 @@
   align-items: center;
   gap: 12px;
   width: min(560px, 100%);
-  height: 52px;
-  padding: 0 22px;
-  border: none;
+  height: 50px;
+  padding: 0 20px;
+  border: 1px solid var(--outline-variant);
   border-radius: 999px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--modal-bg) 82%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: var(--text-muted);
-  animation: home-rise 0.5s var(--ease) 40ms backwards;
-  transition: background 0.22s var(--ease), transform 0.3s var(--spring);
+  animation: home-rise 0.35s var(--ease) 30ms backwards;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), box-shadow 180ms var(--ease);
 }
 
 .home__search:hover,
 .home__search:focus-within {
-  background: var(--surface-hover);
+  background: color-mix(in srgb, var(--modal-bg) 94%, transparent);
+  border-color: rgba(255, 255, 255, 0.18);
   color: var(--text);
 }
 
 .home__search:focus-within {
-  transform: scale(1.012);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
 }
 
 .home__search-submit {
@@ -83,22 +86,26 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  border: none;
+  border: 1px solid var(--outline-variant);
   border-radius: 999px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--modal-bg) 78%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--text-muted);
   font-family: inherit;
-  animation: home-rise 0.42s var(--ease) backwards;
+  animation: home-rise 0.32s var(--ease) backwards;
   transition:
-    background 0.2s var(--ease),
-    color 0.2s var(--ease),
-    transform 0.32s var(--spring);
+    background 160ms var(--ease),
+    border-color 160ms var(--ease),
+    color 160ms var(--ease),
+    transform 180ms var(--ease);
 }
 
 .shortcut:hover {
   background: var(--surface-hover);
+  border-color: rgba(255, 255, 255, 0.16);
   color: var(--text);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .shortcut:active {
