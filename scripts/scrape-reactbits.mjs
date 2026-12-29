@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const API_BASE = 'https://api.github.com/repos/DavidHDev/react-bits/contents/src/ts-default/Backgrounds'
+const API_BASE = 'https://api.github.com/repos/DavidHDev/react-bits/contents/src/content/Backgrounds'
 const OUT_DIR = join(process.cwd(), 'src/backgrounds/reactbits')
 const MANIFEST = join(process.cwd(), 'src/backgrounds/reactbits-manifest.json')
 

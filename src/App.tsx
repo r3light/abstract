@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { AppBackground, CursorSpotlight } from './components/Backgrounds'
 import { HomePage } from './components/HomePage'
 import { type SettingsTab } from './components/SettingsPage'
 import { Sidebar, type NavId } from './components/Sidebar'
-import { SilkBackground } from './components/SilkBackground'
 import { TopBar } from './components/TopBar'
 import { TosGate } from './components/TosGate'
 import { getForcedRole, isTeacherRole, type RoleAssessment } from './lib/role-categorizer'
@@ -65,7 +65,22 @@ export default function App() {
 
   return (
     <div className="app">
-      <SilkBackground colors={auroraColors} lightMode={lightMode} paused={reduceMotion} />
+      <AppBackground
+        kind={settings.background ?? 'silk'}
+        colors={auroraColors}
+        lightMode={lightMode}
+        paused={reduceMotion}
+        blur={settings.bgBlur ?? 0}
+        interactive={settings.bgInteractive ?? true}
+      />
+      <CursorSpotlight
+        enabled={
+          Boolean(settings.spotlight) &&
+          (settings.bgInteractive ?? true) &&
+          !settings.lowPowerMode &&
+          (settings.background ?? 'silk') !== 'none'
+        }
+      />
       {!topBarHidden && (
         <Sidebar active={active} onSelect={selectPage} />
       )}

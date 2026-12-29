@@ -45,6 +45,8 @@ export const PROFILE_BADGES: readonly { id: string; label: string; icon: string 
   { id: 'nightowl', label: 'Night Owl', icon: '☾' },
 ]
 
+export type BackgroundId = string
+
 export type V3Settings = {
   // General
   searchEngine: SearchEngine
@@ -56,6 +58,10 @@ export type V3Settings = {
   customStatus: string
   // Appearance
   appearance: 'system' | 'light' | 'dark'
+  background: BackgroundId
+  bgBlur: number
+  bgInteractive: boolean
+  spotlight: boolean
   accent: AccentId
   font: FontId
   uiScale: UiScale
@@ -131,6 +137,10 @@ const DEFAULTS: V3Settings = {
   showDate: true,
   customStatus: 'focus mode',
   appearance: 'dark',
+  background: 'silk',
+  bgBlur: 0,
+  bgInteractive: true,
+  spotlight: true,
   accent: 'default',
   font: 'lexend',
   uiScale: 'default',

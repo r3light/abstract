@@ -23,6 +23,7 @@ import {
   updateV3Settings,
   useV3Settings,
   type AccentId,
+  type BackgroundId,
   type DynamoCodec,
   type DynamoTransport,
   type FontId,
@@ -33,6 +34,7 @@ import {
   type UiScale,
   type WidgetMode,
 } from '../store/settings'
+import { BackgroundPicker } from './BackgroundPicker'
 import { Dropdown } from './Dropdown'
 import './SettingsPage.css'
 
@@ -289,6 +291,46 @@ export function SettingsPage({
                   ))}
                 </div>
               </div>
+
+              <div className="sm-card sm-card--span2">
+                <span className="sm-card__title">Background</span>
+                <span className="sm-card__desc">62 real React Bits WebGL shaders (cached for instant loading)</span>
+                <BackgroundPicker
+                  value={s.background ?? 'silk'}
+                  onChange={(background: BackgroundId) => updateV3Settings({ background })}
+                />
+              </div>
+
+              <div className="sm-card sm-card--row">
+                <div className="sm-card__text">
+                  <span className="sm-card__title">Background blur</span>
+                  <span className="sm-card__desc">{s.bgBlur ? `${s.bgBlur}px soft blur` : 'Off (crisp shader)'}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={32}
+                  step={1}
+                  value={s.bgBlur ?? 0}
+                  aria-label="Background blur"
+                  onChange={(e) => updateV3Settings({ bgBlur: Number(e.target.value) })}
+                  style={{ width: 140, accentColor: 'var(--accent)' }}
+                />
+              </div>
+
+              <ToggleTile
+                title="Interactive background"
+                desc="React to mouse movement and pointer hover"
+                on={s.bgInteractive ?? true}
+                onChange={(bgInteractive) => updateV3Settings({ bgInteractive })}
+              />
+
+              <ToggleTile
+                title="Cursor spotlight"
+                desc="Subtle radial glow that follows your pointer"
+                on={s.spotlight ?? true}
+                onChange={(spotlight) => updateV3Settings({ spotlight })}
+              />
 
               <div className="sm-card sm-card--span2">
                 <span className="sm-card__title">Accent</span>
