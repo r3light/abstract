@@ -401,7 +401,7 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
 }
 
-.mv-gpill {
+.mv-gpill:not(.mv-gpill--on) {
   border: 1px solid var(--outline-variant);
   background: color-mix(in srgb, var(--modal-bg) 78%, transparent);
   backdrop-filter: blur(14px);
@@ -409,6 +409,8 @@
 
 .mv-gpill--on,
 .mv-gpill--on:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
   border-color: var(--accent);
 }
 
