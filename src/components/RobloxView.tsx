@@ -213,6 +213,16 @@ export function RobloxView({
   const hero = selected ?? catalog?.featured ?? null
   const heroRatio = hero ? likeRatio(hero.upVotes, hero.downVotes) : null
 
+  useEffect(() => {
+    if (!playing) return
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return
+      if (ev.data?.type === 'abstractblox:leave') setPlaying(null)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [playing])
+
   if (playing) {
     return (
       <section className="rbx rbx--playing" aria-label={playing.title}>
@@ -222,6 +232,15 @@ export function RobloxView({
           title={playing.title}
           allow="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; cross-origin-isolated"
           allowFullScreen
+          onLoad={(ev) => {
+            try {
+              const loc = ev.currentTarget.contentWindow?.location
+              if (!loc || loc.origin !== window.location.origin) return
+              if (loc.pathname === '/' || (!new URLSearchParams(loc.search).get('placeId') && loc.pathname.startsWith('/abstractblox'))) {
+                setPlaying(null)
+              }
+            } catch { /* ignore cross-origin check */ }
+          }}
         />
       </section>
     )

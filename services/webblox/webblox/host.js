@@ -680,10 +680,28 @@ async function boot() {
   bloxLog("transport.wait");
   await transport;
   bloxLog("transport.ready");
+  const notifyParentLeave = () => {
+    bloxLog("experience.leave");
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "abstractblox:leave" }, window.location.origin);
+      return true;
+    }
+    window.location.assign("/");
+    return false;
+  };
+  const nativeClose = window.close.bind(window);
+  window.close = () => {
+    if (!notifyParentLeave()) nativeClose();
+  };
+
   const placeId = new URLSearchParams(location.search).get("placeId");
   // The engine only joins experiences: without a place it logs "no startup
   // place id" and exits, so pick one here first.
   if (!placeId || !/^[1-9]\d{0,18}$/.test(placeId)) {
+    if (window.parent && window.parent !== window) {
+      notifyParentLeave();
+      return;
+    }
     bloxLog("launcher.show");
     return showLauncher();
   }
