@@ -12,7 +12,6 @@ import { ACCENTS, useV3Settings } from './store/settings'
 const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })))
 const GamesView = lazy(() => import('./components/GamesView').then((m) => ({ default: m.GamesView })))
 const MusicView = lazy(() => import('./components/MusicView').then((m) => ({ default: m.MusicView })))
-const MiniPlayer = lazy(() => import('./components/MusicPlayerBar').then((m) => ({ default: m.MiniPlayer })))
 const DuckAiView = lazy(() => import('./components/DuckAiView').then((m) => ({ default: m.DuckAiView })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const EduTutoringPage = lazy(() => import('./components/EduTutoringPage').then((m) => ({ default: m.EduTutoringPage })))
@@ -105,11 +104,6 @@ export default function App() {
           {modalTab && <SettingsPage initialTab={modalTab} onClose={() => setModalTab(null)} />}
         </Suspense>
       </main>
-      {active !== 'music' && settings.musicPlayer && (
-        <Suspense fallback={null}>
-          <MiniPlayer onOpenMusic={() => selectPage('music')} />
-        </Suspense>
-      )}
       <TosGate />
     </div>
   )

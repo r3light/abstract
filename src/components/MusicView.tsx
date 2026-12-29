@@ -232,18 +232,19 @@ export function MusicView({ topBarHidden, query, onSearch }: {
 
       <div className="mv-main">
         {topBarHidden && <div className="mv-compact-search"><MusicSearch value={query} onChange={onSearch} /></div>}
-        <div className="mv-scroll">
-          <h1 className="mv-h1">{heading}</h1>
-          {libraryNotice && <p className="mv-note" role="status">{libraryNotice}</p>}
-
-          {view === 'lyrics' && !searching && (
+        {view === 'lyrics' && !searching ? (
+          <div className="mv-scroll mv-scroll--lyrics">
             <MusicLyrics
               track={current}
               currentTime={store.currentTime}
               playing={store.playing}
               duration={store.duration}
             />
-          )}
+          </div>
+        ) : (
+        <div className="mv-scroll">
+          <h1 className="mv-h1">{heading}</h1>
+          {libraryNotice && <p className="mv-note" role="status">{libraryNotice}</p>}
 
           {showBrowse && featured.length > 0 && (
             <>
@@ -395,6 +396,7 @@ export function MusicView({ topBarHidden, query, onSearch }: {
           )}
           <div className="mv-pad" />
         </div>
+        )}
 
         <div className="mv-dockwrap">
           <PlayerDock queueOpen={view === 'queue'} onToggleQueue={() => go(view === 'queue' ? 'browse' : 'queue')} />

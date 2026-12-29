@@ -387,6 +387,15 @@
   padding-inline: 4px;
 }
 
+.mv-scroll--lyrics {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 12px;
+  overflow: hidden;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
 .mv-fcard__cover {
   border: 1px solid var(--outline-variant);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);

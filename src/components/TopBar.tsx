@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronUp, Download, Maximize2, RotateCw, Settings, User, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, Pause, Play, RotateCw, Settings, SkipBack, SkipForward, User, X } from 'lucide-react'
 import { useEffect, useState, type ComponentProps } from 'react'
 import { activityActions, useActivityStore } from '../store/activity'
+import { getCurrentTrack, musicActions, useMusicStore } from '../store/music'
 import { useV3Settings } from '../store/settings'
 import { BrowserBar } from './BrowserBar'
 import { MusicSearch } from './MusicSearch'
@@ -25,10 +26,13 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
 }) {
   const settings = useV3Settings()
   const { activeGame } = useActivityStore()
+  const music = useMusicStore()
+  const currentTrack = getCurrentTrack(music)
   const [now, setNow] = useState(() => new Date())
   const [quoteIndex, setQuoteIndex] = useState(0)
   const gameMode = Boolean(activeGame) && !browserMode && !musicSearch
-  const mode = hidden || browserMode || musicSearch || gameMode ? 'hidden' : settings.widgetMode
+  const musicMode = Boolean(currentTrack) && !browserMode && !musicSearch && !gameMode
+  const mode = hidden || browserMode || musicSearch || gameMode || musicMode ? 'hidden' : settings.widgetMode
 
   useEffect(() => {
     if (mode === 'hidden' || mode === 'status') return
@@ -114,6 +118,44 @@ export function TopBar({ hidden, onToggleHidden, onOpenModal, browserMode = fals
           >
             <X size={14} />
           </button>
+        </div>
+      ) : musicMode && currentTrack ? (
+        <div className="topbar__clock topbar__clock--music" role="region" aria-label={`${currentTrack.title} player`}>
+          {currentTrack.artwork && <img src={currentTrack.artwork} alt="" className="topbar__game-art" />}
+          <span className="topbar__game-title" title={`${currentTrack.title} — ${currentTrack.artist}`}>
+            {currentTrack.title}
+          </span>
+          <span className="topbar__game-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="topbar__game-btn"
+            onClick={() => musicActions.prev()}
+            aria-label="Previous track"
+            title="Previous"
+          >
+            <SkipBack size={13} />
+          </button>
+          <button
+            type="button"
+            className="topbar__game-btn topbar__music-play"
+            onClick={() => musicActions.toggle()}
+            aria-label={music.playing ? 'Pause' : 'Play'}
+            title={music.playing ? 'Pause' : 'Play'}
+          >
+            {music.playing ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+          </button>
+          <button
+            type="button"
+            className="topbar__game-btn"
+            onClick={() => musicActions.next()}
+            aria-label="Next track"
+            title="Next"
+          >
+            <SkipForward size={13} />
+          </button>
+          <span className="topbar__music-progress" aria-hidden="true">
+            <i style={{ width: `${music.duration > 0 ? Math.min(100, (music.currentTime / music.duration) * 100) : 0}%` }} />
+          </span>
         </div>
       ) : mode !== 'hidden' && (
         <button type="button" className="topbar__clock topbar__clock-inner" onClick={() => onOpenModal('general')} title="Customize widget in Settings">
